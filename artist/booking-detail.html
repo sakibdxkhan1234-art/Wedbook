@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="description" content="Booking request details on Wedbook."/>
+  <title>Booking Details - Wedbook Artist</title>
+
+  <link rel="manifest" href="/manifest.json"/>
+  <meta name="theme-color" content="#FF69B4"/>
+  <link rel="apple-touch-icon" href="/icons/icon-192.png"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet"/>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root{--primary:#FFB6C1;--secondary:#FF69B4;--accent:#FF6B81;--bg:#FFFFFF;--card-bg:#FFFFFF;--page-bg:#FFF5F7;--text-dark:#333333;--text-light:#666666;--text-muted:#999999;--success:#4CAF50;--error:#F44336;--warning:#FF9800;--info:#2196F3;--border:#F0F0F0;--skeleton-bg:#F0F0F0;--skeleton-shine:#E0E0E0}
+    *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    [hidden]{display:none !important}
+    body{min-height:100vh;background:var(--page-bg);color:var(--text-dark);font-family:'Open Sans',sans-serif;padding-bottom:80px;padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+    #offlineBanner{position:fixed;top:0;left:0;right:0;z-index:999;background:var(--error);color:#fff;font-size:13px;font-weight:600;text-align:center;padding:10px 16px;transform:translateY(-110%);transition:transform .3s ease}
+    #offlineBanner.show{transform:translateY(0)}
+    #offlineBanner.online{background:var(--success)}
+    .header{position:sticky;top:0;z-index:100;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+    .header-inner{max-width:500px;margin:0 auto;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+    .header .logo{font-family:'Poppins',sans-serif;font-weight:700;font-size:20px;letter-spacing:.4px;text-decoration:none}
+    .header .logo .wed{color:#333333}
+    .header .logo .book{color:#FF69B4}
+    .bell-wrap{position:relative;display:inline-flex;width:40px;height:40px}
+    .bell-wrap a{display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;color:#333333;transition:all .3s ease}
+    .bell-wrap a:hover{background:#FFF0F5;color:#FF69B4}
+    .bell-wrap i{font-size:19px}
+    .badge{position:absolute;top:-1px;right:-3px;background:#FF69B4;color:#fff;font-size:10px;font-weight:600;min-width:16px;height:16px;border-radius:8px;display:none;align-items:center;justify-content:center;padding:0 4px;border:2px solid #fff}
+    .page{max-width:500px;margin:0 auto;padding:16px 20px 40px}
+    .skeleton{background:var(--skeleton-bg);position:relative;overflow:hidden;border-radius:8px}
+    .skeleton::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);animation:shimmer 1.3s infinite}
+    @keyframes shimmer{100%{transform:translateX(100%)}}
+    .white-card{background:var(--card-bg);border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06);padding:16px;margin-bottom:14px}
+
+    .hero{display:flex;gap:14px;align-items:center}
+    .hero .h-ico{width:54px;height:54px;border-radius:14px;background:#FFF0F5;color:#FF69B4;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+    .hero-info{flex:1;min-width:0}
+    .hero-info h1{font-family:'Poppins',sans-serif;font-weight:600;font-size:17px;line-height:1.3}
+    .hero-code{font-family:'Poppins',sans-serif;font-weight:600;font-size:12px;color:var(--text-light);letter-spacing:1px;margin-top:3px}
+    .status-badge{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 13px;border-radius:13px;font-size:11px;font-weight:600;flex-shrink:0}
+    .status-badge.pending{background:#FFF3E0;color:#FF9800}
+    .status-badge.confirmed{background:#E3F2FD;color:#2196F3}
+    .status-badge.completed{background:#E8F5E9;color:#4CAF50}
+    .status-badge.rejected,.status-badge.cancelled_by_user,.status-badge.cancelled_by_artist{background:#FFEBEE;color:#F44336}
+
+    .sum-row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;font-size:14px}
+    .sum-row span{color:var(--text-light)}
+    .sum-row b{font-family:'Poppins',sans-serif;font-weight:600;text-align:right}
+    .sum-divider{height:1px;background:var(--border);margin:6px 0}
+
+    .sec-title{font-family:'Poppins',sans-serif;font-weight:600;font-size:15px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+    .sec-title i{color:#FF69B4;font-size:14px}
+
+    .loc-btn{display:flex;align-items:center;justify-content:center;gap:8px;height:46px;border-radius:25px;border:1.5px solid #FF69B4;color:#FF69B4;text-decoration:none;font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;transition:all .3s ease;margin-top:10px}
+    .loc-btn:hover{background:#FFF0F5}
+    .loc-btn.solid{background:#FF69B4;color:#fff}
+    .locked{display:flex;align-items:center;gap:10px;background:#FAFAFA;border:1.5px dashed var(--border);border-radius:12px;padding:12px 14px;font-size:12px;color:var(--text-muted)}
+    .locked i{color:#CCCCCC;font-size:15px}
+
+    .action-stack > * + *{margin-top:12px}
+    .accept-btn{width:100%;height:48px;border-radius:25px;border:none;background:#4CAF50;color:#fff;font-family:'Poppins',sans-serif;font-weight:600;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 6px 16px rgba(76,175,80,.3);transition:all .3s ease}
+    .accept-btn:hover{filter:brightness(.96)}
+    .danger-btn{width:100%;height:46px;border-radius:25px;border:1.5px solid var(--error);background:#fff;color:var(--error);font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .3s ease}
+    .danger-btn:hover{background:#FFEBEE}
+    .warn-btn{width:100%;height:46px;border-radius:25px;border:1.5px solid var(--warning);background:#fff;color:var(--warning);font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .3s ease}
+    .warn-btn:hover{background:#FFF8E1}
+
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1500;display:none;align-items:center;justify-content:center;padding:24px}
+    .modal-overlay.show{display:flex}
+    .modal{background:#fff;border-radius:16px;max-width:340px;width:100%;padding:24px 20px;text-align:center;animation:mIn .25s ease}
+    @keyframes mIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+    .modal i.q-icon{font-size:30px;color:var(--warning)}
+    .modal h3{font-family:'Poppins',sans-serif;font-weight:600;font-size:17px;margin-top:10px}
+    .modal p{font-size:13px;color:var(--text-light);margin-top:6px;line-height:1.5}
+    .modal textarea{width:100%;min-height:80px;border:1.5px solid var(--border);border-radius:12px;padding:10px 12px;font-family:'Open Sans',sans-serif;font-size:13px;margin-top:12px;outline:none;resize:vertical}
+    .modal textarea:focus{border-color:#FF69B4}
+    .modal-actions{display:flex;gap:12px;margin-top:16px}
+    .modal-actions button{flex:1;height:44px;border-radius:25px;cursor:pointer;font-family:'Poppins',sans-serif;font-weight:500;font-size:14px}
+    .modal-actions .cancel{background:#fff;border:1.5px solid var(--border);color:var(--text-dark)}
+    .modal-actions .confirm{background:var(--error);border:none;color:#fff}
+    .modal-actions .confirm.green{background:var(--success)}
+    .modal-actions .confirm:disabled{opacity:.6;pointer-events:none}
+
+    .rej-box{background:#FFEBEE;border-radius:12px;padding:12px 14px;font-size:13px;color:#B71C1C;margin-top:12px}
+    .error-card{padding:28px 20px;text-align:center}
+    .error-card i{font-size:34px;color:var(--error)}
+    .error-card h3{font-family:'Poppins',sans-serif;font-weight:600;font-size:16px;margin-top:12px}
+    .error-card p{font-size:13px;color:var(--text-light);margin-top:6px}
+    .retry-btn{margin-top:16px;height:44px;padding:0 24px;border-radius:25px;border:none;background:#FF69B4;color:#fff;font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+    .bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:500px;height:60px;background:#fff;border-top:1px solid #F0F0F0;display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
+    .nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;color:#999999;font-size:11px;font-family:'Open Sans',sans-serif;transition:color .3s ease;cursor:pointer}
+    .nav-item i{font-size:20px}
+    .nav-item.active{color:#FF69B4}
+    #toastContainer{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);z-index:1800;display:flex;flex-direction:column;gap:8px;width:min(92vw,360px);pointer-events:none}
+    .toast{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:12px;color:#fff;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.15);animation:toastIn .3s ease}
+    .toast.success{background:var(--success)}
+    .toast.error{background:var(--error)}
+    .toast.warning{background:var(--warning)}
+    .toast.info{background:var(--info)}
+    .toast.hide{opacity:0;transform:translateY(8px);transition:all .3s ease}
+    @keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+    .maintenance-overlay{position:fixed;inset:0;background:var(--page-bg);z-index:2000;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px}
+    .maintenance-overlay.show{display:flex}
+    .maintenance-overlay .maint-icon{font-size:46px;color:#FF69B4;margin-bottom:18px;animation:maintSpin 3s linear infinite}
+    @keyframes maintSpin{100%{transform:rotate(360deg)}}
+    .maintenance-overlay h2{font-family:'Poppins',sans-serif;font-weight:600;font-size:20px}
+    .maintenance-overlay p{font-size:14px;color:var(--text-light);margin-top:10px;max-width:340px;line-height:1.6}
+    .maintenance-overlay .maint-contact{font-size:12px;color:var(--text-muted)}
+  </style>
+</head>
+<body>
+  <div id="offlineBanner" role="alert">You are offline</div>
+  <div id="maintenanceOverlay" class="maintenance-overlay">
+    <i class="fas fa-screwdriver-wrench maint-icon"></i>
+    <h2>We'll Be Right Back</h2>
+    <p id="maintMessage">We are performing scheduled maintenance. Please check back soon.</p>
+    <p class="maint-contact" id="maintContact"></p>
+  </div>
+
+  <header class="header">
+    <div class="header-inner">
+      <a class="logo" href="index.html" aria-label="Wedbook home"><span class="wed">Wed</span><span class="book">book</span></a>
+      <div class="bell-wrap">
+        <a href="notifications.html" aria-label="Notifications"><i class="fas fa-bell"></i></a>
+        <span class="badge" id="bellBadge">0</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <div id="skeletonView">
+      <div class="skeleton" style="height:110px;border-radius:12px"></div>
+      <div class="skeleton" style="height:180px;border-radius:12px;margin-top:14px"></div>
+    </div>
+
+    <div id="errorView" hidden>
+      <div class="white-card error-card">
+        <i class="fas fa-circle-exclamation"></i>
+        <h3>Booking not found</h3>
+        <p id="errorMsg">We could not load this booking.</p>
+        <a class="retry-btn" href="bookings.html"><i class="fas fa-calendar-check"></i> My Bookings</a>
+      </div>
+    </div>
+
+    <div id="content" hidden>
+      <!-- hero -->
+      <div class="white-card">
+        <div class="hero">
+          <div class="h-ico"><i class="fas fa-calendar-check"></i></div>
+          <div class="hero-info">
+            <h1 id="svcTitle">--</h1>
+            <div class="hero-code" id="heroCode"></div>
+          </div>
+          <span class="status-badge pending" id="statusBadge"><i class="fas fa-circle" style="font-size:5px"></i>Pending</span>
+        </div>
+      </div>
+
+      <!-- customer + booking info -->
+      <div class="white-card">
+        <div class="sec-title"><i class="fas fa-user"></i> Customer &amp; Booking</div>
+        <div class="sum-row"><span>Customer</span><b id="sumUser">--</b></div>
+        <div class="sum-row" id="phoneRow" hidden><span>Phone</span><b id="sumPhone">--</b></div>
+        <div class="sum-row"><span>Date</span><b id="sumDate">--</b></div>
+        <div class="sum-row"><span>Time Slot</span><b id="sumSlot">--</b></div>
+        <div class="sum-row"><span>Platform Fee</span><b id="sumFee">--</b></div>
+        <div class="sum-divider"></div>
+        <div class="sum-row"><span>Requested On</span><b id="sumCreated">--</b></div>
+        <div class="rej-box" id="rejBox" hidden><b>Reason:</b> <span id="rejReason"></span></div>
+      </div>
+
+      <!-- user location (unlocked after accept) -->
+      <div class="white-card" id="locCard" hidden>
+        <div class="sec-title"><i class="fas fa-location-dot"></i> Customer Location</div>
+        <a class="loc-btn" id="viewPin" href="#" target="_blank" rel="noopener noreferrer">
+          <i class="fas fa-map-location-dot"></i> View Customer Location
+        </a>
+        <a class="loc-btn solid" id="navigate" href="#" target="_blank" rel="noopener noreferrer">
+          <i class="fas fa-diamond-turn-right"></i> Navigate to Customer
+        </a>
+      </div>
+      <div class="white-card" id="locLocked" hidden>
+        <div class="locked"><i class="fas fa-lock"></i>
+          <span>Customer phone and location unlock after you accept this request.</span>
+        </div>
+      </div>
+
+      <!-- actions -->
+      <div class="white-card action-stack" id="actionCard">
+        <button type="button" class="accept-btn" id="acceptBtn" hidden><i class="fas fa-check"></i> Accept Booking</button>
+        <button type="button" class="danger-btn" id="rejectBtn" hidden><i class="fas fa-xmark"></i> Reject Booking</button>
+        <button type="button" class="accept-btn" id="completeBtn" hidden style="background:#FF69B4;box-shadow:0 6px 16px rgba(255,105,180,.3)"><i class="fas fa-flag-checkered"></i> Mark as Completed</button>
+        <button type="button" class="danger-btn" id="cancelBtn" hidden><i class="fas fa-ban"></i> Cancel Booking</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- reject modal -->
+  <div class="modal-overlay" id="rejectModal">
+    <div class="modal">
+      <i class="fas fa-triangle-exclamation q-icon"></i>
+      <h3>Reject this booking?</h3>
+      <p>The customer will be notified and the platform fee refunded to their wallet.</p>
+      <textarea id="rejectReason" maxlength="200" placeholder="Reason (optional)"></textarea>
+      <div class="modal-actions">
+        <button type="button" class="cancel" id="rejectNoBtn">Keep Booking</button>
+        <button type="button" class="confirm" id="rejectYesBtn">Reject</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- cancel modal -->
+  <div class="modal-overlay" id="cancelModal">
+    <div class="modal">
+      <i class="fas fa-triangle-exclamation q-icon"></i>
+      <h3>Cancel this confirmed booking?</h3>
+      <p>The full platform fee will be refunded to the customer's wallet.</p>
+      <div class="modal-actions">
+        <button type="button" class="cancel" id="cancelNoBtn">Keep Booking</button>
+        <button type="button" class="confirm" id="cancelYesBtn">Cancel Booking</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- complete modal -->
+  <div class="modal-overlay" id="completeModal">
+    <div class="modal">
+      <i class="fas fa-flag-checkered q-icon" style="color:var(--success)"></i>
+      <h3>Mark as completed?</h3>
+      <p>The customer will be notified and asked to review your service.</p>
+      <div class="modal-actions">
+        <button type="button" class="cancel" id="completeNoBtn">Not Yet</button>
+        <button type="button" class="confirm green" id="completeYesBtn">Complete</button>
+      </div>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <a class="nav-item" href="index.html"><i class="fas fa-house"></i><span>Home</span></a>
+    <a class="nav-item" href="services.html"><i class="fas fa-briefcase"></i><span>Services</span></a>
+    <a class="nav-item active" href="bookings.html"><i class="fas fa-calendar-check"></i><span>Bookings</span></a>
+    <a class="nav-item" href="wallet.html"><i class="fas fa-wallet"></i><span>Wallet</span></a>
+    <a class="nav-item" href="profile.html"><i class="fas fa-user"></i><span>Profile</span></a>
+  </nav>
+
+  <div id="toastContainer" aria-live="polite"></div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVdJhnLb7N_8UknVR_KHHqfqbCnZBr2a8",
+      authDomain: "wedbook-6b423.firebaseapp.com",
+      projectId: "wedbook-6b423",
+      storageBucket: "wedbook-6b423.firebasestorage.app",
+      messagingSenderId: "538489432314",
+      appId: "1:538489432314:web:7aa9fee5b60ee267704143"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db   = firebase.firestore();
+    const auth = firebase.auth();
+
+    /* Secure wallet backend. {ok:true} on success, {fallback:true} when the
+       backend is unreachable/unconfigured (caller runs the legacy client path),
+       or throws on an authoritative business error. */
+    async function walletFn(op, payload) {
+      const u = auth.currentUser;
+      if (!u) { throw new Error('Not signed in.'); }
+      let token;
+      try { token = await u.getIdToken(); } catch (e) { return { fallback: true }; }
+      let res;
+      try {
+        res = await fetch('/.netlify/functions/wallet', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+          body: JSON.stringify(Object.assign({ op: op }, payload))
+        });
+      } catch (e) { return { fallback: true }; }
+      if (res.ok) { return { ok: true }; }
+      if (res.status === 401 || res.status === 405 || res.status >= 500) { return { fallback: true }; }
+      let msg = 'Operation failed.';
+      try { msg = (await res.json()).error || msg; } catch (e) {}
+      throw new Error(msg);
+    }
+
+    /* Best-effort server-authoritative notification (P4). The backend derives
+       recipient + message from the referenced entity, so notifications cannot
+       be forged/spoofed client-side. No client fallback (a forged client
+       notification would defeat the purpose); failures are silently ignored. */
+    async function notifyServer(op, payload) {
+      try {
+        const u = auth.currentUser;
+        if (!u) { return; }
+        const token = await u.getIdToken();
+        await fetch('/.netlify/functions/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+          body: JSON.stringify(Object.assign({ op: op }, payload))
+        });
+      } catch (e) {}
+    }
+
+    const bookingId = new URLSearchParams(window.location.search).get('id');
+    let currentUser = null;
+    let artistData = null;
+    let booking = null;
+    let acting = false;
+    const listeners = [];
+    const ARTIST_CACHE_KEY = 'artistData';
+    const SLOT_LABELS = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', night: 'Night' };
+    const STATUS_LABELS = { pending: 'Pending', confirmed: 'Confirmed', completed: 'Completed', rejected: 'Rejected', cancelled_by_user: 'Cancelled by Customer', cancelled_by_artist: 'Cancelled by You' };
+
+    const $ = function (id) { return document.getElementById(id); };
+    function fmt(n) { return Number(n || 0).toLocaleString('en-IN'); }
+    function esc(s) {
+      return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function prettyDate(iso) {
+      if (!iso) { return '--'; }
+      const p = iso.split('-');
+      return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    }
+    function fmtTs(ts) {
+      if (ts && ts.seconds) { return new Date(ts.seconds * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); }
+      return '--';
+    }
+
+    const toastContainer = $('toastContainer');
+    const TOAST_ICONS = { success:'fas fa-circle-check', error:'fas fa-circle-xmark', warning:'fas fa-triangle-exclamation', info:'fas fa-circle-info' };
+    function showToast(message, type) {
+      type = TOAST_ICONS[type] ? type : 'info';
+      const t = document.createElement('div');
+      t.className = 'toast ' + type;
+      t.setAttribute('role', 'status');
+      const ic = document.createElement('i'); ic.className = TOAST_ICONS[type];
+      const tx = document.createElement('span'); tx.textContent = message;
+      t.appendChild(ic); t.appendChild(tx); toastContainer.appendChild(t);
+      setTimeout(function () { t.classList.add('hide'); setTimeout(function () { t.remove(); }, 300); }, 3000);
+    }
+
+    const offlineBanner = $('offlineBanner');
+    let bannerTimer = null;
+    function setNetBanner(online) {
+      clearTimeout(bannerTimer);
+      if (online) {
+        offlineBanner.textContent = 'Back online!';
+        offlineBanner.classList.add('online'); offlineBanner.classList.add('show');
+        bannerTimer = setTimeout(function () { offlineBanner.classList.remove('show'); offlineBanner.classList.remove('online'); }, 2500);
+      } else {
+        offlineBanner.textContent = 'You are offline';
+        offlineBanner.classList.remove('online'); offlineBanner.classList.add('show');
+      }
+    }
+    window.addEventListener('offline', function () { setNetBanner(false); });
+    window.addEventListener('online', function () { setNetBanner(true); });
+    if (!navigator.onLine) { setNetBanner(false); }
+
+    const SETTINGS_TTL = 30 * 60 * 1000;
+    function readCachedSettings() {
+      try {
+        const raw = localStorage.getItem('platformSettings');
+        if (!raw) { return null; }
+        const obj = JSON.parse(raw);
+        if (obj && obj.savedAt && (Date.now() - obj.savedAt) < SETTINGS_TTL) { return obj.data; }
+        return null;
+      } catch (e) { return null; }
+    }
+    async function getPlatformSettings(force) {
+      const cached = force ? null : readCachedSettings();
+      if (cached) { return cached; }
+      const snap = await db.collection('settings').doc('platform').get();
+      const data = snap.exists ? snap.data() : {};
+      try { localStorage.setItem('platformSettings', JSON.stringify({ savedAt: Date.now(), data: data })); } catch (e) {}
+      return data;
+    }
+    function showMaintenance(s) {
+      $('maintMessage').textContent = s.maintenanceMessage || 'We are performing scheduled maintenance. Please check back soon.';
+      let c = '';
+      if (s.contactEmail) { c += s.contactEmail; }
+      if (s.contactPhone) { c += (c ? '  |  ' : '') + s.contactPhone; }
+      $('maintContact').textContent = c;
+      $('maintenanceOverlay').classList.add('show');
+    }
+    async function checkMaintenance() {
+      try {
+        const s = await getPlatformSettings();
+        if (s && s.maintenanceMode) { showMaintenance(s); }
+      } catch (e) {}
+    }
+
+    function readCachedArtist() {
+      try {
+        const raw = sessionStorage.getItem(ARTIST_CACHE_KEY);
+        if (!raw) { return null; }
+        const obj = JSON.parse(raw);
+        if (obj && obj.savedAt && (Date.now() - obj.savedAt) < 5 * 60 * 1000) { return obj.data; }
+        return null;
+      } catch (e) { return null; }
+    }
+    function clearArtistCache() { try { sessionStorage.removeItem(ARTIST_CACHE_KEY); } catch (e) {} }
+    function planStatus(a) {
+      if (!a || !a.hasPlan) { return { active: false, daysLeft: 0, expired: false }; }
+      if (a.planEndDate && a.planEndDate.seconds) {
+        const end = a.planEndDate.seconds * 1000;
+        if (end < Date.now()) { return { active: false, daysLeft: 0, expired: true }; }
+        return { active: true, daysLeft: Math.ceil((end - Date.now()) / 86400000), expired: false };
+      }
+      return { active: true, daysLeft: 0, expired: false };
+    }
+
+    function forceLogout() {
+      listeners.forEach(function (fn) { try { fn(); } catch (e) {} });
+      listeners.length = 0;
+      auth.signOut().then(function () {
+        try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
+        window.location.replace('login.html');
+      });
+    }
+
+    auth.onAuthStateChanged(async function (user) {
+      if (!user) { window.location.replace('login.html'); return; }
+      if (currentUser) { return; }
+      currentUser = user;
+      checkMaintenance();
+      try {
+        let data = readCachedArtist();
+        if (!data) {
+          const snap = await db.collection('artists').doc(user.uid).get();
+          data = snap.exists ? snap.data() : null;
+          try { sessionStorage.setItem(ARTIST_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), data: data })); } catch (e) {}
+        }
+        artistData = data;
+        if (!artistData) { window.location.replace('login.html'); return; }
+        if (artistData.isBlocked) { showToast('Your account has been blocked by the admin.', 'error'); setTimeout(forceLogout, 1200); return; }
+        if (!artistData.profileComplete) { window.location.replace('profile.html'); return; }
+        const st = planStatus(artistData);
+        if (st.expired) {
+          await db.collection('artists').doc(user.uid).update({ hasPlan: false }).catch(function () {});
+          artistData.hasPlan = false;
+          clearArtistCache();
+          showToast('Your plan has expired. Please choose a new plan.', 'warning');
+          setTimeout(function () { window.location.replace('plans.html'); }, 1200);
+          return;
+        }
+        if (!st.active) { window.location.replace('plans.html'); return; }
+
+        startBellListener();
+        if (!bookingId) { throw new Error('No booking reference found.'); }
+        const bSnap = await db.collection('bookings').doc(bookingId).get();
+        if (!bSnap.exists) { throw new Error('This booking does not exist.'); }
+        booking = bSnap.data();
+        if (booking.artistId !== currentUser.uid) { throw new Error('You do not have access to this booking.'); }
+        render();
+
+        /* real-time booking status */
+        const un = db.collection('bookings').doc(bookingId).onSnapshot(function (s) {
+          if (s.exists) { booking = s.data(); render(); }
+        }, function (err) {});
+        listeners.push(un);
+      } catch (err) {
+        showError((err && err.message) ? err.message : 'We could not load this booking.');
+      }
+    });
+
+    function showError(msg) {
+      $('skeletonView').hidden = true;
+      $('content').hidden = true;
+      $('errorMsg').textContent = msg;
+      $('errorView').hidden = false;
+    }
+
+    function setBadge(el, n) {
+      if (!el) { return; }
+      if (n > 0) { el.textContent = n > 99 ? '99+' : String(n); el.style.display = 'flex'; }
+      else { el.style.display = 'none'; }
+    }
+    function startBellListener() {
+      const un = db.collection('notifications')
+        .where('recipientId', '==', currentUser.uid)
+        .where('recipientType', '==', 'artist')
+        .where('isRead', '==', false)
+        .onSnapshot(function (snap) { setBadge($('bellBadge'), snap.size); }, function (err) {});
+      listeners.push(un);
+    }
+
+    function render() {
+      $('svcTitle').textContent = booking.serviceTitle || 'Service';
+      $('heroCode').textContent = booking.bookingCode || '';
+      const badge = $('statusBadge');
+      badge.className = 'status-badge ' + booking.status;
+      badge.innerHTML = '<i class="fas fa-circle" style="font-size:5px"></i>' + (STATUS_LABELS[booking.status] || booking.status);
+
+      $('sumUser').textContent = booking.userName || 'Customer';
+      $('sumDate').textContent = prettyDate(booking.bookingDate);
+      $('sumSlot').textContent = SLOT_LABELS[booking.timeSlot] || booking.timeSlot || '--';
+      $('sumFee').textContent = '\u20B9' + fmt(booking.platformFee);
+      $('sumCreated').textContent = fmtTs(booking.createdAt);
+
+      const confirmed = booking.status === 'confirmed' || booking.status === 'completed';
+      $('phoneRow').hidden = !confirmed;
+      if (confirmed) { $('sumPhone').textContent = booking.userPhone ? ('+91 ' + booking.userPhone) : '--'; }
+
+      if (booking.status === 'rejected' && booking.rejectionReason) {
+        $('rejReason').textContent = booking.rejectionReason;
+        $('rejBox').hidden = false;
+      } else { $('rejBox').hidden = true; }
+
+      /* customer location after accept */
+      $('locCard').hidden = !confirmed;
+      $('locLocked').hidden = confirmed || booking.status === 'rejected' ||
+        booking.status === 'cancelled_by_user' || booking.status === 'cancelled_by_artist';
+      if (confirmed) {
+        const lat = (typeof booking.userLatitude === 'number') ? booking.userLatitude : 0;
+        const lng = (typeof booking.userLongitude === 'number') ? booking.userLongitude : 0;
+        $('viewPin').href = 'https://www.google.com/maps?q=' + lat + ',' + lng;
+        $('navigate').href = 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng;
+      }
+
+      $('acceptBtn').hidden = booking.status !== 'pending';
+      $('rejectBtn').hidden = booking.status !== 'pending';
+      $('completeBtn').hidden = booking.status !== 'confirmed';
+      $('cancelBtn').hidden = booking.status !== 'confirmed';
+
+      $('skeletonView').hidden = true;
+      $('content').hidden = false;
+    }
+
+    /* ---------------- FLOW 6: ACCEPT ---------------- */
+    $('acceptBtn').addEventListener('click', async function () {
+      if (acting) { return; }
+      acting = true;
+      const btn = $('acceptBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Accepting...';
+      try {
+        const ref = db.collection('bookings').doc(bookingId);
+        await db.runTransaction(async function (tx) {
+          const snap = await tx.get(ref);
+          if (!snap.exists) { throw new Error('Booking not found.'); }
+          if (snap.data().status !== 'pending') { throw new Error('Booking status has changed. Please refresh.'); }
+          tx.update(ref, {
+            status: 'confirmed',
+            confirmedAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+        });
+        notifyServer('booking_confirmed', { bookingId: bookingId });
+        showToast('Booking accepted', 'success');
+      } catch (err) {
+        showToast((err && err.message) ? err.message : 'Could not accept. Please try again.', 'error');
+      } finally {
+        acting = false;
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-check"></i> Accept Booking';
+      }
+    });
+
+    /* ---------------- FLOW 6: REJECT (refund to user) ---------------- */
+    const rejectModal = $('rejectModal');
+    $('rejectBtn').addEventListener('click', function () {
+      $('rejectReason').value = '';
+      rejectModal.classList.add('show');
+    });
+    $('rejectNoBtn').addEventListener('click', function () { rejectModal.classList.remove('show'); });
+    rejectModal.addEventListener('click', function (e) {
+      if (e.target === rejectModal) { rejectModal.classList.remove('show'); }
+    });
+    $('rejectYesBtn').addEventListener('click', async function () {
+      if (acting) { return; }
+      acting = true;
+      const btn = $('rejectYesBtn');
+      btn.disabled = true;
+      btn.textContent = 'Rejecting...';
+      const reason = $('rejectReason').value.trim();
+      try {
+        await rejectBooking(reason);
+        rejectModal.classList.remove('show');
+        showToast('Booking rejected', 'info');
+      } catch (err) {
+        showToast((err && err.message) ? err.message : 'Could not reject. Please try again.', 'error');
+      } finally {
+        acting = false;
+        btn.disabled = false;
+        btn.textContent = 'Reject';
+      }
+    });
+
+    async function rejectBooking(reason) {
+      const _r = await walletFn('reject_booking', { bookingId: bookingId, reason: reason || '' });
+      if (!_r.fallback) { return; }
+      const ref = db.collection('bookings').doc(bookingId);
+      const userRef = db.collection('users').doc(booking.userId);
+      const fee = Number(booking.platformFee || 0);
+      const notif = {
+        recipientId: booking.userId,
+        recipientType: 'user',
+        title: 'Booking Rejected',
+        message: booking.artistName + ' rejected your booking ' + booking.bookingCode + '.' +
+          (reason ? (' Reason: ' + reason) : '') + ' The platform fee has been refunded to your wallet.',
+        type: 'booking',
+        referenceId: bookingId,
+        isRead: false,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      };
+      try {
+        await db.runTransaction(async function (tx) {
+          const bSnap = await tx.get(ref);
+          if (!bSnap.exists) { throw new Error('Booking not found.'); }
+          if (bSnap.data().status !== 'pending') { throw new Error('Booking status has changed. Please refresh.'); }
+          if (fee > 0) {
+            const uSnap = await tx.get(userRef);
+            if (uSnap.exists) {
+              const newBal = Number(uSnap.data().walletBalance || 0) + fee;
+              tx.update(userRef, { walletBalance: newBal, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+              tx.set(db.collection('walletTransactions').doc(), {
+                ownerId: booking.userId,
+                ownerType: 'user',
+                type: 'credit',
+                amount: fee,
+                category: 'refund',
+                description: 'Refund for rejected booking ' + booking.bookingCode,
+                referenceId: bookingId,
+                balanceAfter: newBal,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+              });
+            }
+          }
+          tx.update(ref, { status: 'rejected', rejectionReason: reason || '' });
+          tx.set(db.collection('notifications').doc(), notif);
+        });
+      } catch (err) {
+        if (!/permission/i.test(err && err.message ? err.message : '')) { throw err; }
+        /* rules fallback: reject + notify only (refund settled user/admin side) */
+        await db.runTransaction(async function (tx) {
+          const bSnap = await tx.get(ref);
+          if (!bSnap.exists || bSnap.data().status !== 'pending') { return; }
+          tx.update(ref, { status: 'rejected', rejectionReason: reason || '' });
+          tx.set(db.collection('notifications').doc(), notif);
+        });
+      }
+    }
+
+    /* ---------------- FLOW 7C: artist cancels confirmed (full refund) ---------------- */
+    const cancelModal = $('cancelModal');
+    $('cancelBtn').addEventListener('click', function () { cancelModal.classList.add('show'); });
+    $('cancelNoBtn').addEventListener('click', function () { cancelModal.classList.remove('show'); });
+    cancelModal.addEventListener('click', function (e) {
+      if (e.target === cancelModal) { cancelModal.classList.remove('show'); }
+    });
+    $('cancelYesBtn').addEventListener('click', async function () {
+      if (acting) { return; }
+      acting = true;
+      const btn = $('cancelYesBtn');
+      btn.disabled = true;
+      btn.textContent = 'Cancelling...';
+      try {
+        const _wr = await walletFn('artist_cancel_confirmed', { bookingId: bookingId });
+        if (!_wr.fallback) {
+          cancelModal.classList.remove('show');
+          showToast('Booking cancelled', 'info');
+          return;
+        }
+        const ref = db.collection('bookings').doc(bookingId);
+        const userRef = db.collection('users').doc(booking.userId);
+        const fee = Number(booking.platformFee || 0);
+        const notif = {
+          recipientId: booking.userId,
+          recipientType: 'user',
+          title: 'Booking Cancelled by Artist',
+          message: booking.artistName + ' cancelled your booking ' + booking.bookingCode + '. The full platform fee will be refunded to your wallet.',
+          type: 'booking',
+          referenceId: bookingId,
+          isRead: false,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        };
+        try {
+          await db.runTransaction(async function (tx) {
+            const bSnap = await tx.get(ref);
+            if (!bSnap.exists) { throw new Error('Booking not found.'); }
+            if (bSnap.data().status !== 'confirmed') { throw new Error('Booking status has changed. Please refresh.'); }
+            if (fee > 0) {
+              const uSnap = await tx.get(userRef);
+              if (uSnap.exists) {
+                const newBal = Number(uSnap.data().walletBalance || 0) + fee;
+                tx.update(userRef, { walletBalance: newBal, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+                tx.set(db.collection('walletTransactions').doc(), {
+                  ownerId: booking.userId,
+                  ownerType: 'user',
+                  type: 'credit',
+                  amount: fee,
+                  category: 'refund',
+                  description: 'Refund for booking ' + booking.bookingCode + ' cancelled by artist',
+                  referenceId: bookingId,
+                  balanceAfter: newBal,
+                  createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+              }
+            }
+            tx.update(ref, {
+              status: 'cancelled_by_artist',
+              cancelledAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            tx.set(db.collection('notifications').doc(), notif);
+          });
+        } catch (err) {
+          if (!/permission/i.test(err && err.message ? err.message : '')) { throw err; }
+          await db.runTransaction(async function (tx) {
+            const bSnap = await tx.get(ref);
+            if (!bSnap.exists || bSnap.data().status !== 'confirmed') { return; }
+            tx.update(ref, {
+              status: 'cancelled_by_artist',
+              cancelledAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            tx.set(db.collection('notifications').doc(), notif);
+          });
+        }
+        cancelModal.classList.remove('show');
+        showToast('Booking cancelled', 'info');
+      } catch (err) {
+        showToast((err && err.message) ? err.message : 'Could not cancel. Please try again.', 'error');
+      } finally {
+        acting = false;
+        btn.disabled = false;
+        btn.textContent = 'Cancel Booking';
+      }
+    });
+
+    /* ---------------- FLOW 8: manual complete (same logic as auto) ---------------- */
+    const completeModal = $('completeModal');
+    $('completeBtn').addEventListener('click', function () { completeModal.classList.add('show'); });
+    $('completeNoBtn').addEventListener('click', function () { completeModal.classList.remove('show'); });
+    completeModal.addEventListener('click', function (e) {
+      if (e.target === completeModal) { completeModal.classList.remove('show'); }
+    });
+    $('completeYesBtn').addEventListener('click', async function () {
+      if (acting) { return; }
+      acting = true;
+      const btn = $('completeYesBtn');
+      btn.disabled = true;
+      btn.textContent = 'Completing...';
+      try {
+        const _wr = await walletFn('complete_booking', { bookingId: bookingId });
+        if (!_wr.fallback) {
+          completeModal.classList.remove('show');
+          showToast('Booking marked as completed', 'success');
+          return;
+        }
+        const ref = db.collection('bookings').doc(bookingId);
+        await db.runTransaction(async function (tx) {
+          const snap = await tx.get(ref);
+          if (!snap.exists || snap.data().status !== 'confirmed') { return; }
+          tx.update(ref, {
+            status: 'completed',
+            completedAt: firebase.firestore.FieldValue.serverTimestamp(),
+            autoCompleted: false
+          });
+        });
+        db.collection('notifications').add({
+          recipientId: booking.userId,
+          recipientType: 'user',
+          title: 'Service Completed',
+          message: 'Your booking ' + booking.bookingCode + ' for "' + booking.serviceTitle + '" is complete. Tap to write a review.',
+          type: 'booking',
+          referenceId: bookingId,
+          isRead: false,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        }).catch(function () {});
+        await tryCompleteReferral(booking.userId, booking.userName || 'A customer');
+        completeModal.classList.remove('show');
+        showToast('Booking marked as completed', 'success');
+      } catch (err) {
+        showToast((err && err.message) ? err.message : 'Could not complete. Please try again.', 'error');
+      } finally {
+        acting = false;
+        btn.disabled = false;
+        btn.textContent = 'Complete';
+      }
+    });
+
+    async function tryCompleteReferral(referredId, referredName) {
+      try {
+        const snap = await db.collection('referrals')
+          .where('referredId', '==', referredId)
+          .where('referredType', '==', 'user')
+          .where('status', '==', 'pending')
+          .limit(1).get();
+        if (snap.empty) { return; }
+        const rDoc = snap.docs[0];
+        const r = rDoc.data();
+        const reward = Number(r.rewardAmount || 0);
+        try {
+          await db.runTransaction(async function (tx) {
+            tx.update(rDoc.ref, { status: 'completed', completedAt: firebase.firestore.FieldValue.serverTimestamp() });
+            if (reward > 0) {
+              const uRef = db.collection('users').doc(r.referrerId);
+              const uSnap = await tx.get(uRef);
+              if (uSnap.exists) {
+                const newBal = Number(uSnap.data().walletBalance || 0) + reward;
+                tx.update(uRef, { walletBalance: newBal, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+                tx.set(db.collection('walletTransactions').doc(), {
+                  ownerId: r.referrerId,
+                  ownerType: 'user',
+                  type: 'credit',
+                  amount: reward,
+                  category: 'referral_reward',
+                  description: 'Referral reward - ' + referredName + ' completed a booking',
+                  referenceId: rDoc.id,
+                  balanceAfter: newBal,
+                  createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+              }
+            }
+          });
+          if (reward > 0) {
+            db.collection('notifications').add({
+              recipientId: r.referrerId,
+              recipientType: 'user',
+              title: 'Referral Reward Earned',
+              message: referredName + ' completed their first booking. \u20B9' + reward + ' has been credited to your wallet.',
+              type: 'referral',
+              referenceId: rDoc.id,
+              isRead: false,
+              createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            }).catch(function () {});
+          }
+        } catch (permErr) { /* wallet credit blocked by rules - referral stays pending for admin */ }
+      } catch (e) {}
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/service-worker.js');
+    }
+  </script>
+</body>
+</html>

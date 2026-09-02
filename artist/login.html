@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="description" content="Artist login for Wedbook - grow your wedding business."/>
+  <title>Artist Login - Wedbook</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="/manifest.json"/>
+  <meta name="theme-color" content="#FF69B4"/>
+  <link rel="apple-touch-icon" href="/icons/icon-192.png"/>
+
+  <!-- Font Awesome 6.5 Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+  <!-- Google Fonts: Poppins + Open Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet"/>
+
+  <!-- Firebase compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root{
+      --primary:#FFB6C1;--secondary:#FF69B4;--accent:#FF6B81;--bg:#FFFFFF;
+      --card-bg:#FFFFFF;--page-bg:#FFF5F7;--text-dark:#333333;--text-light:#666666;
+      --text-muted:#999999;--success:#4CAF50;--error:#F44336;--warning:#FF9800;
+      --info:#2196F3;--border:#F0F0F0;--skeleton-bg:#F0F0F0;--skeleton-shine:#E0E0E0;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    html{height:100%}
+    body{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px 20px;background:var(--page-bg);color:var(--text-dark);font-family:'Open Sans',sans-serif}
+
+    #offlineBanner{position:fixed;top:0;left:0;right:0;z-index:999;background:var(--error);color:#fff;font-size:13px;font-weight:600;text-align:center;padding:10px 16px;transform:translateY(-110%);transition:transform .3s ease}
+    #offlineBanner.show{transform:translateY(0)}
+    #offlineBanner.online{background:var(--success)}
+
+    .card{width:100%;max-width:420px;background:var(--card-bg);border-radius:20px;box-shadow:0 4px 20px rgba(0,0,0,0.08);padding:40px 32px;text-align:center;animation:cardIn .5s ease}
+    @keyframes cardIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+    @media(max-width:380px){.card{padding:32px 22px}}
+
+    .logo{font-family:'Poppins',sans-serif;font-weight:700;font-size:32px;line-height:1.2;letter-spacing:.5px;text-decoration:none}
+    /* ARTIST panel: Wed dark / book pink */
+    .logo .wed{color:#333333}
+    .logo .book{color:#FF69B4}
+
+    .page-title{font-family:'Poppins',sans-serif;font-weight:600;font-size:18px;color:var(--text-dark);margin-top:18px}
+    .page-sub{font-size:13px;color:var(--text-muted);margin-top:6px;margin-bottom:28px;line-height:1.5}
+
+    .google-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:52px;border-radius:25px;background:#FFFFFF;color:#333333;border:2px solid #FF69B4;font-family:'Poppins',sans-serif;font-weight:600;font-size:16px;cursor:pointer;transition:all .3s ease}
+    .google-btn i{font-size:18px;color:#FF69B4}
+    .google-btn:hover{background:#FFF0F5}
+    .google-btn:active{transform:scale(.98)}
+    .google-btn:focus-visible{outline:3px solid rgba(255,105,180,.35);outline-offset:2px}
+    .google-btn[disabled]{opacity:.65;pointer-events:none}
+
+    .hint{font-size:12px;color:var(--text-muted);margin-top:16px;line-height:1.5}
+
+    .divider{height:1px;background:var(--border);margin:24px 0}
+    .back-link{font-size:12px;color:var(--text-muted);text-decoration:none;transition:color .3s ease}
+    .back-link i{font-size:11px;margin-right:5px}
+    .back-link:hover,.back-link:focus-visible{color:#FF69B4}
+
+    .session-check{margin-top:20px;display:flex;justify-content:center}
+    .skeleton{background:var(--skeleton-bg);position:relative;overflow:hidden;border-radius:8px}
+    .skeleton::after{content:"";position:absolute;top:0;left:0;right:0;bottom:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);animation:shimmer 1.3s infinite}
+    .skeleton.line{height:12px}
+    .w-60{width:60%}
+    @keyframes shimmer{100%{transform:translateX(100%)}}
+
+    #toastContainer{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:1000;display:flex;flex-direction:column;gap:8px;width:min(92vw,360px);pointer-events:none}
+    .toast{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:12px;color:#fff;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.15);animation:toastIn .3s ease}
+    .toast.success{background:var(--success)}
+    .toast.error{background:var(--error)}
+    .toast.warning{background:var(--warning)}
+    .toast.info{background:var(--info)}
+    .toast.hide{opacity:0;transform:translateY(8px);transition:all .3s ease}
+    @keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+    .maintenance-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:var(--page-bg);z-index:2000;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px}
+    .maintenance-overlay.show{display:flex}
+    .maintenance-overlay .maint-icon{font-size:46px;color:#FF69B4;margin-bottom:18px;animation:maintSpin 3s linear infinite}
+    @keyframes maintSpin{100%{transform:rotate(360deg)}}
+    .maintenance-overlay h2{font-family:'Poppins',sans-serif;font-weight:600;font-size:20px;color:var(--text-dark)}
+    .maintenance-overlay p{font-size:14px;color:var(--text-light);margin-top:10px;max-width:340px;line-height:1.6}
+    .maintenance-overlay .maint-contact{font-size:12px;color:var(--text-muted)}
+  </style>
+</head>
+<body>
+  <div id="offlineBanner" role="alert">You are offline</div>
+
+  <div id="maintenanceOverlay" class="maintenance-overlay">
+    <i class="fas fa-screwdriver-wrench maint-icon"></i>
+    <h2>We'll Be Right Back</h2>
+    <p id="maintMessage">We are performing scheduled maintenance. Please check back soon.</p>
+    <p class="maint-contact" id="maintContact"></p>
+  </div>
+
+  <main class="card">
+    <a href="../index.html" class="logo" aria-label="Wedbook home"><span class="wed">Wed</span><span class="book">book</span></a>
+    <h1 class="page-title">Artist Login</h1>
+    <p class="page-sub">Sign in with Google to manage your wedding services and bookings.</p>
+
+    <button type="button" class="google-btn" id="googleBtn">
+      <i class="fab fa-google" id="googleIcon"></i>
+      <span>Continue with Google</span>
+    </button>
+
+    <p class="hint">New artist? Sign in with Google, complete your profile and pick a plan to go live.</p>
+
+    <div class="session-check" id="sessionCheck">
+      <div class="skeleton line w-60"></div>
+    </div>
+
+    <div class="divider"></div>
+
+    <a href="../index.html" class="back-link"><i class="fas fa-arrow-left"></i>Back to Home</a>
+  </main>
+
+  <div id="toastContainer" aria-live="polite"></div>
+
+  <script>
+    /* ---------------- Firebase ---------------- */
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVdJhnLb7N_8UknVR_KHHqfqbCnZBr2a8",
+      authDomain: "wedbook-6b423.firebaseapp.com",
+      projectId: "wedbook-6b423",
+      storageBucket: "wedbook-6b423.firebasestorage.app",
+      messagingSenderId: "538489432314",
+      appId: "1:538489432314:web:7aa9fee5b60ee267704143"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db   = firebase.firestore();
+    const auth = firebase.auth();
+
+    /* ---------------- Toast ---------------- */
+    const toastContainer = document.getElementById('toastContainer');
+    const TOAST_ICONS = { success:'fas fa-circle-check', error:'fas fa-circle-xmark', warning:'fas fa-triangle-exclamation', info:'fas fa-circle-info' };
+    function showToast(message, type) {
+      type = TOAST_ICONS[type] ? type : 'info';
+      const t = document.createElement('div');
+      t.className = 'toast ' + type;
+      t.setAttribute('role', 'status');
+      const ic = document.createElement('i'); ic.className = TOAST_ICONS[type];
+      const tx = document.createElement('span'); tx.textContent = message;
+      t.appendChild(ic); t.appendChild(tx); toastContainer.appendChild(t);
+      setTimeout(function () { t.classList.add('hide'); setTimeout(function () { t.remove(); }, 300); }, 3000);
+    }
+
+    /* ---------------- Offline / Online ---------------- */
+    const offlineBanner = document.getElementById('offlineBanner');
+    let bannerTimer = null;
+    function setNetBanner(online) {
+      clearTimeout(bannerTimer);
+      if (online) {
+        offlineBanner.textContent = 'Back online!';
+        offlineBanner.classList.add('online'); offlineBanner.classList.add('show');
+        bannerTimer = setTimeout(function () { offlineBanner.classList.remove('show'); offlineBanner.classList.remove('online'); }, 2500);
+      } else {
+        offlineBanner.textContent = 'You are offline';
+        offlineBanner.classList.remove('online'); offlineBanner.classList.add('show');
+      }
+    }
+    window.addEventListener('offline', function () { setNetBanner(false); });
+    window.addEventListener('online', function () { setNetBanner(true); });
+    if (!navigator.onLine) { setNetBanner(false); }
+
+    /* ---------------- settings cache + maintenance ---------------- */
+    const SETTINGS_TTL = 30 * 60 * 1000;
+    function readCachedSettings() {
+      try {
+        const raw = localStorage.getItem('platformSettings');
+        if (!raw) { return null; }
+        const obj = JSON.parse(raw);
+        if (obj && obj.savedAt && (Date.now() - obj.savedAt) < SETTINGS_TTL) { return obj.data; }
+        return null;
+      } catch (e) { return null; }
+    }
+    async function getPlatformSettings(force) {
+      const cached = force ? null : readCachedSettings();
+      if (cached) { return cached; }
+      const snap = await db.collection('settings').doc('platform').get();
+      const data = snap.exists ? snap.data() : {};
+      try { localStorage.setItem('platformSettings', JSON.stringify({ savedAt: Date.now(), data: data })); } catch (e) {}
+      return data;
+    }
+    function showMaintenance(s) {
+      const msg = document.getElementById('maintMessage');
+      const contact = document.getElementById('maintContact');
+      msg.textContent = s.maintenanceMessage || 'We are performing scheduled maintenance. Please check back soon.';
+      let c = '';
+      if (s.contactEmail) { c += s.contactEmail; }
+      if (s.contactPhone) { c += (c ? '  |  ' : '') + s.contactPhone; }
+      contact.textContent = c;
+      document.getElementById('maintenanceOverlay').classList.add('show');
+    }
+    async function checkMaintenance() {
+      try {
+        const s = await getPlatformSettings();
+        if (s && s.maintenanceMode) { showMaintenance(s); }
+      } catch (e) {}
+    }
+    checkMaintenance();
+
+    /* ---------------- Google Sign-In (Flow 2) ---------------- */
+    const googleBtn = document.getElementById('googleBtn');
+    const googleIcon = document.getElementById('googleIcon');
+    const sessionCheck = document.getElementById('sessionCheck');
+    let busy = false;
+
+    function setBusy(state) {
+      busy = state;
+      googleBtn.disabled = state;
+      googleIcon.className = state ? 'fas fa-spinner fa-spin' : 'fab fa-google';
+    }
+
+    async function doSignOut() {
+      try { await auth.signOut(); } catch (e) {}
+      setBusy(false);
+    }
+
+    /* Route the signed-in artist:
+       - no /artists doc         -> create it, go to profile.html
+       - profileComplete=false    -> profile.html
+       - profileComplete=true     -> check plan:
+            active plan -> index.html
+            no/expired plan -> plans.html
+       - isBlocked                -> sign out with error */
+    async function routeAfterAuth(user) {
+      try {
+        const snap = await db.collection('artists').doc(user.uid).get();
+        if (snap.exists) {
+          const data = snap.data();
+          if (data.isBlocked) {
+            showToast('Your account has been blocked by the admin.', 'error');
+            await doSignOut();
+            return;
+          }
+          if (!data.profileComplete) {
+            window.location.replace('profile.html');
+            return;
+          }
+          let planActive = false;
+          if (data.hasPlan && data.planEndDate && data.planEndDate.seconds) {
+            planActive = (data.planEndDate.seconds * 1000) > Date.now();
+          }
+          window.location.replace(planActive ? 'index.html' : 'plans.html');
+          return;
+        }
+
+        /* First login: create the artist document (full schema defaults) */
+        await db.collection('artists').doc(user.uid).set({
+          uid: user.uid,
+          email: user.email || '',
+          displayName: user.displayName || '',
+          fullName: '',
+          phone: '',
+          whatsapp: '',
+          city: '',
+          serviceArea: '',
+          profilePhotoUrl: '',
+          profilePhotoFileId: '',
+          latitude: 0,
+          longitude: 0,
+          profileComplete: false,
+          walletBalance: 0,
+          hasPlan: false,
+          planType: 'free',
+          planStartDate: null,
+          planEndDate: null,
+          hasUsedFreePlan: false,
+          averageRating: 0,
+          totalReviews: 0,
+          allowMultipleBookings: true,
+          isBlocked: false,
+          referredBy: null,
+          referredByCode: null,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        window.location.replace('profile.html');
+      } catch (err) {
+        showToast((err && err.message) ? err.message : 'Something went wrong. Please try again.', 'error');
+        setBusy(false);
+      }
+    }
+
+    let firstAuthEvent = true;
+    auth.onAuthStateChanged(function (user) {
+      if (firstAuthEvent) {
+        sessionCheck.style.display = 'none';
+        firstAuthEvent = false;
+      }
+      if (user && !busy) {
+        setBusy(true);
+        routeAfterAuth(user);
+      }
+    });
+
+    googleBtn.addEventListener('click', async function () {
+      if (busy) { return; }
+      setBusy(true);
+      try {
+        await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+        const provider = new firebase.auth.GoogleAuthProvider();
+        await auth.signInWithPopup(provider);
+      } catch (err) {
+        const code = (err && err.code) ? err.code : '';
+        if (code === 'auth/popup-blocked' ||
+            code === 'auth/operation-not-supported-in-this-environment' ||
+            code === 'auth/cancelled-popup-request') {
+          try {
+            await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+            const provider = new firebase.auth.GoogleAuthProvider();
+            await auth.signInWithRedirect(provider);
+            return;
+          } catch (err2) {
+            showToast('Could not start Google sign-in. Please try again.', 'error');
+          }
+        } else if (code === 'auth/popup-closed-by-user') {
+          showToast('Sign-in cancelled.', 'info');
+        } else if (code === 'auth/network-request-failed') {
+          showToast('Network error. Check your internet connection.', 'error');
+        } else {
+          showToast((err && err.message) ? err.message : 'Sign-in failed. Please try again.', 'error');
+        }
+        setBusy(false);
+      }
+    });
+
+    /* ---------------- service worker ---------------- */
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/service-worker.js');
+    }
+  </script>
+</body>
+</html>

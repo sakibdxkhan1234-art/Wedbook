@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="description" content="Wedbook artist plans - activate, renew or upgrade your subscription."/>
+  <title>My Plan - Wedbook Artist</title>
+
+  <link rel="manifest" href="/manifest.json"/>
+  <meta name="theme-color" content="#FF69B4"/>
+  <link rel="apple-touch-icon" href="/icons/icon-192.png"/>
+
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet"/>
+
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root{--primary:#FFB6C1;--secondary:#FF69B4;--accent:#FF6B81;--bg:#FFFFFF;--card-bg:#FFFFFF;--page-bg:#FFF5F7;--text-dark:#333333;--text-light:#666666;--text-muted:#999999;--success:#4CAF50;--error:#F44336;--warning:#FF9800;--info:#2196F3;--border:#F0F0F0;--skeleton-bg:#F0F0F0;--skeleton-shine:#E0E0E0}
+    *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    [hidden]{display:none !important}
+    body{min-height:100vh;background:var(--page-bg);color:var(--text-dark);font-family:'Open Sans',sans-serif;padding-bottom:80px;padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+    #offlineBanner{position:fixed;top:0;left:0;right:0;z-index:999;background:var(--error);color:#fff;font-size:13px;font-weight:600;text-align:center;padding:10px 16px;transform:translateY(-110%);transition:transform .3s ease}
+    #offlineBanner.show{transform:translateY(0)}
+    #offlineBanner.online{background:var(--success)}
+    .header{position:sticky;top:0;z-index:100;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+    .header-inner{max-width:500px;margin:0 auto;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+    .header .logo{font-family:'Poppins',sans-serif;font-weight:700;font-size:20px;letter-spacing:.4px;text-decoration:none}
+    .header .logo .wed{color:#333333}
+    .header .logo .book{color:#FF69B4}
+    .bell-wrap{position:relative;display:inline-flex;width:40px;height:40px}
+    .bell-wrap a{display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;color:#333333;transition:all .3s ease}
+    .bell-wrap a:hover{background:#FFF0F5;color:#FF69B4}
+    .bell-wrap i{font-size:19px}
+    .badge{position:absolute;top:-1px;right:-3px;background:#FF69B4;color:#fff;font-size:10px;font-weight:600;min-width:16px;height:16px;border-radius:8px;display:none;align-items:center;justify-content:center;padding:0 4px;border:2px solid #fff}
+    .page{max-width:500px;margin:0 auto;padding:16px 20px 40px}
+    .page-title{font-family:'Poppins',sans-serif;font-weight:600;font-size:18px;margin-bottom:4px}
+    .page-sub{font-size:13px;color:var(--text-muted);margin-bottom:16px}
+    .skeleton{background:var(--skeleton-bg);position:relative;overflow:hidden;border-radius:8px}
+    .skeleton::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);animation:shimmer 1.3s infinite}
+    @keyframes shimmer{100%{transform:translateX(100%)}}
+    .white-card{background:var(--card-bg);border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06);padding:16px;margin-bottom:14px}
+
+    /* active plan banner */
+    .active-banner{background:linear-gradient(135deg,#FF69B4,#FF6B81);color:#fff;border-radius:16px;padding:18px 16px;box-shadow:0 8px 20px rgba(255,105,180,.3);margin-bottom:16px}
+    .active-banner .ab-top{display:flex;align-items:center;gap:10px}
+    .active-banner h2{font-family:'Poppins',sans-serif;font-weight:600;font-size:17px;flex:1}
+    .active-banner .ab-days{font-family:'Poppins',sans-serif;font-weight:700;font-size:26px;margin-top:8px}
+    .active-banner .ab-days span{font-size:12px;font-weight:500;opacity:.9}
+    .active-banner .ab-meta{font-size:11px;opacity:.92;margin-top:4px}
+
+    /* plan cards */
+    .plan-list{display:flex;flex-direction:column;gap:12px}
+    .plan-option{border:2px solid var(--border);border-radius:14px;padding:16px;background:#fff;cursor:pointer;transition:all .3s ease;position:relative}
+    .plan-option:hover{border-color:#FFB6C1}
+    .plan-option.selected{border-color:#FF69B4;background:#FFF9FA;box-shadow:0 4px 14px rgba(255,105,180,.15)}
+    .plan-option .po-head{display:flex;align-items:center;justify-content:space-between}
+    .plan-option .po-name{font-family:'Poppins',sans-serif;font-weight:600;font-size:16px}
+    .plan-option .po-price{font-family:'Poppins',sans-serif;font-weight:700;font-size:16px;color:#FF69B4}
+    .plan-option .po-price small{font-size:11px;color:var(--text-muted);font-weight:500}
+    .plan-option .po-feats{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+    .plan-option .po-feats span{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:13px;background:#FFF0F5;color:var(--text-light);font-size:11px}
+    .plan-option .po-feats span i{color:#FF69B4;font-size:10px}
+    .plan-option.free-opt{border-style:dashed}
+    .plan-option .po-free-tag{position:absolute;top:-9px;right:12px;background:#4CAF50;color:#fff;font-size:10px;font-weight:600;height:20px;padding:0 10px;border-radius:10px;display:flex;align-items:center;gap:5px}
+    .plan-option .po-locked{font-size:11px;color:var(--text-muted);margin-top:8px}
+
+    /* breakdown */
+    .bk-row{display:flex;justify-content:space-between;font-size:14px;padding:8px 0}
+    .bk-row span{color:var(--text-light)}
+    .bk-row b{font-family:'Poppins',sans-serif;font-weight:600}
+    .bk-total{border-top:1px solid var(--border);margin-top:6px;padding-top:10px}
+    .bk-total b{color:#FF69B4;font-size:17px}
+
+    .pay-card{background:#FFF9FA;border:1.5px dashed #FFB6C1;border-radius:12px;padding:14px;margin-top:14px}
+    .pay-row{display:flex;align-items:center;gap:12px}
+    .pay-row img{width:96px;height:96px;object-fit:contain;border-radius:10px;background:#fff;border:1px solid var(--border)}
+    .qr-ph{width:96px;height:96px;border-radius:10px;background:#fff;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;color:#CCCCCC;font-size:24px}
+    .upi-box{flex:1;min-width:0}
+    .upi-box .ulabel{font-size:11px;color:var(--text-muted)}
+    .upi-box .uval{font-family:'Poppins',sans-serif;font-weight:600;font-size:14px;word-break:break-all;margin-top:2px}
+    .copy-btn{margin-top:8px;height:34px;padding:0 14px;border-radius:17px;border:1.5px solid #FF69B4;background:#fff;color:#FF69B4;font-family:'Poppins',sans-serif;font-weight:500;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+
+    .upload-label{display:flex;align-items:center;gap:12px;margin-top:14px;border:1.5px dashed #FFB6C1;border-radius:12px;padding:14px;cursor:pointer}
+    .upload-label input{display:none}
+    .upload-label .up-ico{width:42px;height:42px;border-radius:12px;background:#FFF0F5;color:#FF69B4;font-size:17px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+    .upload-label .up-txt b{font-size:13px;display:block}
+    .upload-label .up-txt span{font-size:11px;color:var(--text-muted)}
+    .shot-preview{margin-top:10px;display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:8px}
+    .shot-preview img{width:44px;height:44px;border-radius:8px;object-fit:cover}
+    .shot-preview .fname{flex:1;font-size:12px;color:var(--text-light);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .shot-preview button{width:30px;height:30px;border:none;background:#F5F5F5;color:#666;border-radius:50%;font-size:12px;cursor:pointer}
+
+    .primary-btn{width:100%;height:48px;border-radius:25px;border:none;background:#FF69B4;color:#fff;font-family:'Poppins',sans-serif;font-weight:600;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 6px 16px rgba(255,105,180,.3);transition:all .3s ease;margin-top:16px}
+    .primary-btn:hover{filter:brightness(.96)}
+    .primary-btn:active{transform:scale(.98)}
+    .primary-btn[disabled]{opacity:.6;pointer-events:none}
+    .ghost-btn{margin-top:10px;width:100%;height:44px;border-radius:25px;border:1.5px solid var(--border);background:#fff;color:var(--text-light);font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+
+    /* payment status */
+    .pay-status{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--border)}
+    .pay-status:last-child{border-bottom:none}
+    .status-badge{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 10px;border-radius:11px;font-size:10px;font-weight:600}
+    .status-badge.pending{background:#FFF3E0;color:#FF9800}
+    .status-badge.approved{background:#E8F5E9;color:#4CAF50}
+    .status-badge.rejected{background:#FFEBEE;color:#F44336}
+
+    .error-card{padding:28px 20px;text-align:center}
+    .error-card i{font-size:34px;color:var(--error)}
+    .error-card h3{font-family:'Poppins',sans-serif;font-weight:600;font-size:16px;margin-top:12px}
+    .error-card p{font-size:13px;color:var(--text-light);margin-top:6px}
+    .retry-btn{margin-top:16px;height:44px;padding:0 24px;border-radius:25px;border:none;background:#FF69B4;color:#fff;font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;cursor:pointer}
+
+    .bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:500px;height:60px;background:#fff;border-top:1px solid #F0F0F0;display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
+    .nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;color:#999999;font-size:11px;font-family:'Open Sans',sans-serif;transition:color .3s ease;cursor:pointer}
+    .nav-item i{font-size:20px}
+    .nav-item.active{color:#FF69B4}
+    #toastContainer{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);z-index:1600;display:flex;flex-direction:column;gap:8px;width:min(92vw,360px);pointer-events:none}
+    .toast{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:12px;color:#fff;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.15);animation:toastIn .3s ease}
+    .toast.success{background:var(--success)}
+    .toast.error{background:var(--error)}
+    .toast.warning{background:var(--warning)}
+    .toast.info{background:var(--info)}
+    .toast.hide{opacity:0;transform:translateY(8px);transition:all .3s ease}
+    @keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+    .maintenance-overlay{position:fixed;inset:0;background:var(--page-bg);z-index:2000;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px}
+    .maintenance-overlay.show{display:flex}
+    .maintenance-overlay .maint-icon{font-size:46px;color:#FF69B4;margin-bottom:18px;animation:maintSpin 3s linear infinite}
+    @keyframes maintSpin{100%{transform:rotate(360deg)}}
+    .maintenance-overlay h2{font-family:'Poppins',sans-serif;font-weight:600;font-size:20px}
+    .maintenance-overlay p{font-size:14px;color:var(--text-light);margin-top:10px;max-width:340px;line-height:1.6}
+    .maintenance-overlay .maint-contact{font-size:12px;color:var(--text-muted)}
+  </style>
+</head>
+<body>
+  <div id="offlineBanner" role="alert">You are offline</div>
+  <div id="maintenanceOverlay" class="maintenance-overlay">
+    <i class="fas fa-screwdriver-wrench maint-icon"></i>
+    <h2>We'll Be Right Back</h2>
+    <p id="maintMessage">We are performing scheduled maintenance. Please check back soon.</p>
+    <p class="maint-contact" id="maintContact"></p>
+  </div>
+
+  <header class="header">
+    <div class="header-inner">
+      <a class="logo" href="index.html" aria-label="Wedbook home"><span class="wed">Wed</span><span class="book">book</span></a>
+      <div class="bell-wrap">
+        <a href="notifications.html" aria-label="Notifications"><i class="fas fa-bell"></i></a>
+        <span class="badge" id="bellBadge">0</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <h1 class="page-title">Plans</h1>
+    <p class="page-sub">Choose a plan to list your services and receive bookings.</p>
+
+    <div id="skeletonView">
+      <div class="skeleton" style="height:110px;border-radius:14px"></div>
+      <div class="skeleton" style="height:130px;border-radius:14px;margin-top:12px"></div>
+      <div class="skeleton" style="height:130px;border-radius:14px;margin-top:12px"></div>
+    </div>
+
+    <div id="errorView" hidden>
+      <div class="white-card error-card">
+        <i class="fas fa-circle-exclamation"></i>
+        <h3>Something went wrong</h3>
+        <p id="errorMsg">Please check your connection and try again.</p>
+        <button type="button" class="retry-btn" id="retryBtn"><i class="fas fa-rotate-right"></i> Retry</button>
+      </div>
+    </div>
+
+    <div id="content" hidden>
+      <!-- current plan -->
+      <div class="active-banner" id="activeBanner" hidden>
+        <div class="ab-top"><i class="fas fa-crown"></i><h2 id="abName">Current Plan</h2></div>
+        <div class="ab-days" id="abDays">--<span> days left</span></div>
+        <div class="ab-meta" id="abMeta"></div>
+      </div>
+
+      <!-- pending payment notice -->
+      <div class="white-card" id="pendingCard" hidden>
+        <div class="pay-status">
+          <div class="tx-ico" style="width:38px;height:38px;border-radius:50%;background:#FFF3E0;color:#FF9800;display:flex;align-items:center;justify-content:center;font-size:14px"><i class="fas fa-hourglass-half"></i></div>
+          <div style="flex:1"><b style="font-size:13px;display:block">Payment Under Review</b><span style="font-size:11px;color:var(--text-muted)" id="pendingInfo"></span></div>
+          <span class="status-badge pending">Pending</span>
+        </div>
+      </div>
+
+      <div class="plan-list" id="planList"></div>
+
+      <!-- purchase panel -->
+      <div class="white-card" id="purchasePanel" hidden style="margin-top:14px">
+        <div style="font-family:'Poppins',sans-serif;font-weight:600;font-size:15px;display:flex;align-items:center;gap:8px">
+          <i class="fas fa-receipt" style="color:#FF69B4"></i><span id="ppTitle">Payment Summary</span>
+        </div>
+        <div style="margin-top:8px">
+          <div class="bk-row"><span>Plan Price</span><b id="bkPrice">--</b></div>
+          <div class="bk-row"><span>Wallet Balance Used</span><b id="bkWallet">--</b></div>
+          <div class="bk-row bk-total"><span>You Pay</span><b id="bkPay">--</b></div>
+        </div>
+
+        <div class="pay-card">
+          <div class="pay-row">
+            <img id="qrImg" src="" alt="Admin QR code" hidden/>
+            <div class="qr-ph" id="qrPh"><i class="fas fa-qrcode"></i></div>
+            <div class="upi-box">
+              <div class="ulabel">Admin UPI ID</div>
+              <div class="uval" id="upiVal">--</div>
+              <button type="button" class="copy-btn" id="copyUpiBtn"><i class="fas fa-copy"></i> Copy UPI ID</button>
+            </div>
+          </div>
+        </div>
+
+        <label class="upload-label" for="shotInput">
+          <div class="up-ico"><i class="fas fa-image"></i></div>
+          <div class="up-txt"><b>Upload Payment Screenshot</b><span>Image only, max 15MB</span></div>
+          <input type="file" id="shotInput" accept="image/*"/>
+        </label>
+        <div class="shot-preview" id="shotPreview" hidden>
+          <img id="shotImg" src="" alt="Preview"/>
+          <div class="fname" id="shotName"></div>
+          <button type="button" id="shotRemove" aria-label="Remove"><i class="fas fa-xmark"></i></button>
+        </div>
+
+        <button type="button" class="primary-btn" id="submitPayBtn">
+          <i class="fas fa-paper-plane"></i> Submit Payment Request
+        </button>
+        <button type="button" class="ghost-btn" id="cancelPayBtn">Cancel</button>
+      </div>
+
+      <!-- payment history -->
+      <div class="white-card" id="historyCard" hidden>
+        <div style="font-family:'Poppins',sans-serif;font-weight:600;font-size:15px;margin-bottom:6px">Payment History</div>
+        <div id="payHistory"></div>
+      </div>
+    </div>
+  </main>
+
+  <nav class="bottom-nav">
+    <a class="nav-item" href="index.html"><i class="fas fa-house"></i><span>Home</span></a>
+    <a class="nav-item" href="services.html"><i class="fas fa-briefcase"></i><span>Services</span></a>
+    <a class="nav-item" href="bookings.html"><i class="fas fa-calendar-check"></i><span>Bookings</span></a>
+    <a class="nav-item" href="wallet.html"><i class="fas fa-wallet"></i><span>Wallet</span></a>
+    <a class="nav-item" href="profile.html"><i class="fas fa-user"></i><span>Profile</span></a>
+  </nav>
+
+  <div id="toastContainer" aria-live="polite"></div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVdJhnLb7N_8UknVR_KHHqfqbCnZBr2a8",
+      authDomain: "wedbook-6b423.firebaseapp.com",
+      projectId: "wedbook-6b423",
+      storageBucket: "wedbook-6b423.firebasestorage.app",
+      messagingSenderId: "538489432314",
+      appId: "1:538489432314:web:7aa9fee5b60ee267704143"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db   = firebase.firestore();
+    const auth = firebase.auth();
+
+    let currentUser = null;
+    let artistData = null;
+    let plans = null;
+    let freePlan = null;
+    let topupSettings = {};
+    let selected = null;      /* 'basic' | 'standard' | 'premium' */
+    let shotFile = null;
+    let submitting = false;
+    const listeners = [];
+    const ARTIST_CACHE_KEY = 'artistData';
+    const RL_KEY = 'wedbook_rl_plan';
+    const RL_WINDOW = 5 * 60 * 1000;
+    const RL_MAX = 3;
+
+    const $ = function (id) { return document.getElementById(id); };
+    function fmt(n) { return Number(n || 0).toLocaleString('en-IN'); }
+    function fmtTs(ts) {
+      if (ts && ts.seconds) { return new Date(ts.seconds * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); }
+      return '';
+    }
+
+    const toastContainer = $('toastContainer');
+    const TOAST_ICONS = { success:'fas fa-circle-check', error:'fas fa-circle-xmark', warning:'fas fa-triangle-exclamation', info:'fas fa-circle-info' };
+    function showToast(message, type) {
+      type = TOAST_ICONS[type] ? type : 'info';
+      const t = document.createElement('div');
+      t.className = 'toast ' + type;
+      t.setAttribute('role', 'status');
+      const ic = document.createElement('i'); ic.className = TOAST_ICONS[type];
+      const tx = document.createElement('span'); tx.textContent = message;
+      t.appendChild(ic); t.appendChild(tx); toastContainer.appendChild(t);
+      setTimeout(function () { t.classList.add('hide'); setTimeout(function () { t.remove(); }, 300); }, 3000);
+    }
+
+    const offlineBanner = $('offlineBanner');
+    let bannerTimer = null;
+    function setNetBanner(online) {
+      clearTimeout(bannerTimer);
+      if (online) {
+        offlineBanner.textContent = 'Back online!';
+        offlineBanner.classList.add('online'); offlineBanner.classList.add('show');
+        bannerTimer = setTimeout(function () { offlineBanner.classList.remove('show'); offlineBanner.classList.remove('online'); }, 2500);
+      } else {
+        offlineBanner.textContent = 'You are offline';
+        offlineBanner.classList.remove('online'); offlineBanner.classList.add('show');
+      }
+    }
+    window.addEventListener('offline', function () { setNetBanner(false); });
+    window.addEventListener('online', function () { setNetBanner(true); });
+    if (!navigator.onLine) { setNetBanner(false); }
+
+    const SETTINGS_TTL = 30 * 60 * 1000;
+    function readCachedSettings() {
+      try {
+        const raw = localStorage.getItem('platformSettings');
+        if (!raw) { return null; }
+        const obj = JSON.parse(raw);
+        if (obj && obj.savedAt && (Date.now() - obj.savedAt) < SETTINGS_TTL) { return obj.data; }
+        return null;
+      } catch (e) { return null; }
+    }
+    async function getPlatformSettings(force) {
+      const cached = force ? null : readCachedSettings();
+      if (cached) { return cached; }
+      const snap = await db.collection('settings').doc('platform').get();
+      const data = snap.exists ? snap.data() : {};
+      try { localStorage.setItem('platformSettings', JSON.stringify({ savedAt: Date.now(), data: data })); } catch (e) {}
+      return data;
+    }
+    function showMaintenance(s) {
+      $('maintMessage').textContent = s.maintenanceMessage || 'We are performing scheduled maintenance. Please check back soon.';
+      let c = '';
+      if (s.contactEmail) { c += s.contactEmail; }
+      if (s.contactPhone) { c += (c ? '  |  ' : '') + s.contactPhone; }
+      $('maintContact').textContent = c;
+      $('maintenanceOverlay').classList.add('show');
+    }
+    async function checkMaintenance() {
+      try {
+        const s = await getPlatformSettings();
+        if (s && s.maintenanceMode) { showMaintenance(s); }
+      } catch (e) {}
+    }
+
+    function readCachedArtist() {
+      try {
+        const raw = sessionStorage.getItem(ARTIST_CACHE_KEY);
+        if (!raw) { return null; }
+        const obj = JSON.parse(raw);
+        if (obj && obj.savedAt && (Date.now() - obj.savedAt) < 5 * 60 * 1000) { return obj.data; }
+        return null;
+      } catch (e) { return null; }
+    }
+    function cacheArtist(data) { try { sessionStorage.setItem(ARTIST_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), data: data })); } catch (e) {} }
+    function clearArtistCache() { try { sessionStorage.removeItem(ARTIST_CACHE_KEY); } catch (e) {} }
+
+    function planStatus(a) {
+      if (!a || !a.hasPlan) { return { active: false, daysLeft: 0, expired: false }; }
+      if (a.planEndDate && a.planEndDate.seconds) {
+        const end = a.planEndDate.seconds * 1000;
+        if (end < Date.now()) { return { active: false, daysLeft: 0, expired: true }; }
+        return { active: true, daysLeft: Math.ceil((end - Date.now()) / 86400000), expired: false };
+      }
+      return { active: true, daysLeft: 0, expired: false };
+    }
+
+    function forceLogout() {
+      listeners.forEach(function (fn) { try { fn(); } catch (e) {} });
+      listeners.length = 0;
+      auth.signOut().then(function () {
+        try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
+        window.location.replace('login.html');
+      });
+    }
+
+    /* plans.html always reads the artist doc FRESH (Flow 11) */
+    auth.onAuthStateChanged(async function (user) {
+      if (!user) { window.location.replace('login.html'); return; }
+      if (currentUser) { return; }
+      currentUser = user;
+      checkMaintenance();
+      try {
+        const snap = await db.collection('artists').doc(user.uid).get();
+        artistData = snap.exists ? snap.data() : null;
+        cacheArtist(artistData);
+        if (!artistData) { window.location.replace('login.html'); return; }
+        if (artistData.isBlocked) { showToast('Your account has been blocked by the admin.', 'error'); setTimeout(forceLogout, 1200); return; }
+        if (!artistData.profileComplete) { window.location.replace('profile.html'); return; }
+
+        /* expired? flip hasPlan and continue (this page is the gate target) */
+        if (planStatus(artistData).expired) {
+          await db.collection('artists').doc(user.uid).update({ hasPlan: false }).catch(function () {});
+          artistData.hasPlan = false;
+          clearArtistCache();
+          showToast('Your plan has expired. Please choose a new plan.', 'warning');
+        }
+        startBellListener();
+        await loadPage();
+      } catch (err) {
+        showError((err && err.message) ? err.message : 'Please check your connection and try again.');
+      }
+    });
+
+    function showError(msg) {
+      $('skeletonView').hidden = true;
+      $('content').hidden = true;
+      $('errorMsg').textContent = msg;
+      $('errorView').hidden = false;
+    }
+    $('retryBtn').addEventListener('click', function () {
+      $('errorView').hidden = true;
+      $('skeletonView').hidden = false;
+      loadPage();
+    });
+
+    function setBadge(el, n) {
+      if (!el) { return; }
+      if (n > 0) { el.textContent = n > 99 ? '99+' : String(n); el.style.display = 'flex'; }
+      else { el.style.display = 'none'; }
+    }
+    function startBellListener() {
+      const un = db.collection('notifications')
+        .where('recipientId', '==', currentUser.uid)
+        .where('recipientType', '==', 'artist')
+        .where('isRead', '==', false)
+        .onSnapshot(function (snap) { setBadge($('bellBadge'), snap.size); }, function (err) {});
+      listeners.push(un);
+    }
+
+    const DEFAULT_PLANS = {
+      basic: { price: 99, duration: 28, maxServices: 3, features: ['3 Services', '28 Days', 'Basic Support'] },
+      standard: { price: 289, duration: 84, maxServices: 10, features: ['10 Services', '84 Days', 'Priority Support'] },
+      premium: { price: 999, duration: 365, maxServices: 25, features: ['25 Services', '365 Days', 'Premium Support'] }
+    };
+    const DEFAULT_FREE = { isEnabled: false, limit: 0, usedCount: 0, duration: 14, maxServices: 1 };
+
+    async function loadPage() {
+      const [pSnap, tSnap, paySnap] = await Promise.all([
+        db.collection('settings').doc('plans').get(),
+        db.collection('settings').doc('topup').get(),
+        db.collection('planPayments').where('artistId', '==', currentUser.uid).limit(10).get()
+      ]);
+      const pData = pSnap.exists ? pSnap.data() : {};
+      plans = {
+        basic: Object.assign({}, DEFAULT_PLANS.basic, pData.basic || {}),
+        standard: Object.assign({}, DEFAULT_PLANS.standard, pData.standard || {}),
+        premium: Object.assign({}, DEFAULT_PLANS.premium, pData.premium || {})
+      };
+      freePlan = Object.assign({}, DEFAULT_FREE, pData.freePlan || {});
+      topupSettings = tSnap.exists ? tSnap.data() : {};
+
+      const payments = paySnap.docs.map(function (d) { return d.data(); })
+        .sort(function (a, b) {
+          const ta = a.createdAt && a.createdAt.seconds ? a.createdAt.seconds : 0;
+          const tb = b.createdAt && b.createdAt.seconds ? b.createdAt.seconds : 0;
+          return tb - ta;
+        });
+
+      renderCurrentPlan();
+      renderPlanOptions();
+      renderPayments(payments);
+      $('skeletonView').hidden = true;
+      $('content').hidden = false;
+    }
+
+    function renderCurrentPlan() {
+      const st = planStatus(artistData);
+      if (!st.active) { $('activeBanner').hidden = true; return; }
+      $('activeBanner').hidden = false;
+      const name = String(artistData.planType || 'free');
+      $('abName').textContent = 'Current Plan: ' + name.charAt(0).toUpperCase() + name.slice(1);
+      $('abDays').innerHTML = (st.daysLeft > 0 ? st.daysLeft : '--') + '<span> days left</span>';
+      let meta = '';
+      if (artistData.planStartDate && artistData.planStartDate.seconds) {
+        meta += 'Started ' + new Date(artistData.planStartDate.seconds * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+      if (artistData.planEndDate && artistData.planEndDate.seconds) {
+        meta += (meta ? ' \u00B7 ' : '') + 'Ends ' + new Date(artistData.planEndDate.seconds * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+      $('abMeta').textContent = meta;
+    }
+
+    function renderPlanOptions() {
+      const list = $('planList');
+      list.innerHTML = '';
+
+      /* free plan first (if eligible) */
+      const freeEligible = freePlan.isEnabled === true &&
+        artistData.hasUsedFreePlan !== true &&
+        Number(freePlan.usedCount || 0) < Number(freePlan.limit || 0);
+      if (freePlan.isEnabled === true) {
+        const card = document.createElement('div');
+        card.className = 'plan-option free-opt';
+        const feats = [(freePlan.maxServices || 1) + ' Service', (freePlan.duration || 14) + ' Days', 'Try Wedbook'];
+        card.innerHTML =
+          '<span class="po-free-tag"><i class="fas fa-gift"></i>FREE</span>' +
+          '<div class="po-head"><span class="po-name">Free Trial</span>' +
+          '<span class="po-price">\u20B90</span></div>' +
+          '<div class="po-feats">' + feats.map(function (f) {
+            return '<span><i class="fas fa-check"></i>' + f + '</span>';
+          }).join('') + '</div>' +
+          (freeEligible
+            ? '<button type="button" class="primary-btn" style="margin-top:12px" id="freeBtn"><i class="fas fa-bolt"></i> Activate Free Plan</button>'
+            : '<p class="po-locked">' + (artistData.hasUsedFreePlan
+                ? 'You have already used your free plan.'
+                : 'Free plan limit reached. Choose a paid plan below.') + '</p>');
+        list.appendChild(card);
+        const fb = card.querySelector('#freeBtn');
+        if (fb) { fb.addEventListener('click', activateFreePlan); }
+      }
+
+      ['basic', 'standard', 'premium'].forEach(function (key) {
+        const p = plans[key];
+        const card = document.createElement('div');
+        card.className = 'plan-option';
+        card.setAttribute('data-plan', key);
+        card.innerHTML =
+          '<div class="po-head"><span class="po-name">' + key.charAt(0).toUpperCase() + key.slice(1) + '</span>' +
+          '<span class="po-price">\u20B9' + fmt(p.price) + '<small> / ' + p.duration + ' days</small></span></div>' +
+          '<div class="po-feats">' + (p.features || []).map(function (f) {
+            return '<span><i class="fas fa-check"></i>' + f + '</span>';
+          }).join('') + '</div>';
+        card.addEventListener('click', function () { selectPlan(key, card); });
+        list.appendChild(card);
+      });
+    }
+
+    function selectPlan(key, card) {
+      selected = key;
+      document.querySelectorAll('.plan-option').forEach(function (c) { c.classList.remove('selected'); });
+      card.classList.add('selected');
+      openPurchase();
+    }
+
+    function openPurchase() {
+      const p = plans[selected];
+      const balance = Number(artistData.walletBalance || 0);
+      const walletUsed = Math.min(balance, p.price);
+      const youPay = p.price - walletUsed;
+      $('ppTitle').textContent = 'Payment Summary - ' + selected.charAt(0).toUpperCase() + selected.slice(1);
+      $('bkPrice').textContent = '\u20B9' + fmt(p.price);
+      $('bkWallet').textContent = '- \u20B9' + fmt(walletUsed);
+      $('bkPay').textContent = '\u20B9' + fmt(youPay);
+
+      if (topupSettings.qrCodeUrl) {
+        $('qrImg').src = topupSettings.qrCodeUrl;
+        $('qrImg').hidden = false;
+        $('qrPh').hidden = true;
+      } else {
+        $('qrImg').hidden = true;
+        $('qrPh').hidden = false;
+      }
+      $('upiVal').textContent = topupSettings.upiId || 'Not configured';
+      $('purchasePanel').hidden = false;
+      $('purchasePanel').scrollIntoView({ behavior: 'smooth' });
+    }
+    $('cancelPayBtn').addEventListener('click', function () {
+      selected = null;
+      shotFile = null;
+      $('shotInput').value = '';
+      $('shotPreview').hidden = true;
+      document.querySelectorAll('.plan-option').forEach(function (c) { c.classList.remove('selected'); });
+      $('purchasePanel').hidden = true;
+    });
+
+    $('copyUpiBtn').addEventListener('click', async function () {
+      const val = $('upiVal').textContent;
+      if (!val || val === 'Not configured') { showToast('UPI ID not configured yet', 'warning'); return; }
+      try {
+        await navigator.clipboard.writeText(val);
+        showToast('UPI ID copied', 'success');
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = val; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); showToast('UPI ID copied', 'success'); }
+        catch (e2) { showToast('Could not copy', 'error'); }
+        ta.remove();
+      }
+    });
+
+    $('shotInput').addEventListener('change', function () {
+      const file = $('shotInput').files[0];
+      if (!file) { return; }
+      if (!file.type.startsWith('image/')) {
+        $('shotInput').value = '';
+        showToast('Only image files are allowed', 'error');
+        return;
+      }
+      if (file.size > 15 * 1024 * 1024) {
+        $('shotInput').value = '';
+        showToast('Image must be under 15MB', 'error');
+        return;
+      }
+      shotFile = file;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        $('shotImg').src = e.target.result;
+        $('shotName').textContent = file.name;
+        $('shotPreview').hidden = false;
+      };
+      reader.readAsDataURL(file);
+    });
+    $('shotRemove').addEventListener('click', function () {
+      shotFile = null;
+      $('shotInput').value = '';
+      $('shotPreview').hidden = true;
+    });
+
+    function rlTimestamps() {
+      try {
+        const arr = JSON.parse(localStorage.getItem(RL_KEY) || '[]');
+        return arr.filter(function (t) { return (Date.now() - t) < RL_WINDOW; });
+      } catch (e) { return []; }
+    }
+    function isRateLimited() {
+      const arr = rlTimestamps();
+      try { localStorage.setItem(RL_KEY, JSON.stringify(arr)); } catch (e) {}
+      return arr.length >= RL_MAX;
+    }
+    function markRequest() {
+      const arr = rlTimestamps();
+      arr.push(Date.now());
+      try { localStorage.setItem(RL_KEY, JSON.stringify(arr)); } catch (e) {}
+    }
+
+    /* ---------------- FREE plan: immediate activation (Flow 3) ---------------- */
+    async function activateFreePlan() {
+      if (submitting) { return; }
+      submitting = true;
+      showToast('Activating free plan...', 'info');
+      try {
+        const artistRef = db.collection('artists').doc(currentUser.uid);
+        const endTs = firebase.firestore.Timestamp.fromMillis(Date.now() + (freePlan.duration || 14) * 86400000);
+        await db.runTransaction(async function (tx) {
+          const snap = await tx.get(artistRef);
+          if (!snap.exists) { throw new Error('Artist account not found.'); }
+          if (snap.data().hasUsedFreePlan) { throw new Error('You have already used the free plan.'); }
+          tx.update(artistRef, {
+            hasPlan: true,
+            planType: 'free',
+            planStartDate: firebase.firestore.Timestamp.now(),
+            planEndDate: endTs,
+            hasUsedFreePlan: true,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+        });
+        clearArtistCache();
+
+        /* best-effort: free plan usage counter + auto-disable at limit (admin-owned doc) */
+        db.collection('settings').doc('plans').update({
+          'freePlan.usedCount': firebase.firestore.FieldValue.increment(1)
+        }).then(function () {
+          if (Number(freePlan.usedCount || 0) + 1 >= Number(freePlan.limit || 0)) {
+            db.collection('settings').doc('plans').update({ 'freePlan.isEnabled': false }).catch(function () {});
+          }
+        }).catch(function () {});
+
+        /* referral completion (user referred artist -> reward on plan activation) */
+        await completeReferralIfAny();
+
+        /* notify artist */
+        db.collection('notifications').add({
+          recipientId: currentUser.uid,
+          recipientType: 'artist',
+          title: 'Free Plan Activated',
+          message: 'Your free plan is active for ' + (freePlan.duration || 14) + ' days. Add your first service now.',
+          type: 'plan',
+          referenceId: null,
+          isRead: false,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        }).catch(function () {});
+
+        showToast('Free plan activated!', 'success');
+        setTimeout(function () { window.location.href = 'index.html'; }, 1200);
+      } catch (err) {
+        showToast((err && err.message) ? err.message : 'Could not activate the free plan.', 'error');
+        submitting = false;
+      }
+    }
+
+    /* Referral reward is settled SERVER-SIDE (P3). The client only signals that
+       this artist's plan is now active; the backend validates the referral,
+       re-pins the reward from settings, and pays idempotently. No client-side
+       wallet write / fallback (a forged client credit would be fraud). */
+    async function completeReferralIfAny() {
+      try {
+        const token = await currentUser.getIdToken();
+        await fetch('/.netlify/functions/wallet', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+          body: JSON.stringify({ op: 'complete_plan_referral', artistId: currentUser.uid })
+        });
+      } catch (e) {}
+    }
+
+    /* ---------------- PAID plan: payment request (Flow 3) ---------------- */
+    $('submitPayBtn').addEventListener('click', async function () {
+      if (submitting) { return; }
+      if (!selected) { showToast('Please select a plan first', 'error'); return; }
+      if (!shotFile) { showToast('Please upload the payment screenshot', 'error'); return; }
+      if (isRateLimited()) { showToast('Too many requests. Please wait a few minutes before trying again.', 'warning'); return; }
+
+      submitting = true;
+      const btn = $('submitPayBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting...';
+      try {
+        const authRes = await fetch('/.netlify/functions/auth');
+        const authData = await authRes.json();
+        const fd = new FormData();
+        fd.append('file', shotFile);
+        fd.append('fileName', 'wedbook_plan_' + Date.now());
+        fd.append('publicKey', 'public_avNuMZ//L4QnjyWqPSPZhPtqfo4=');
+        fd.append('token', authData.token);
+        fd.append('expire', authData.expire);
+        fd.append('signature', authData.signature);
+        fd.append('useUniqueFileName', 'true');
+        const r = await fetch('https://upload.imagekit.io/api/v1/files/upload', { method: 'POST', body: fd });
+        const data = await r.json();
+        if (!data.url) {
+          showToast(data.message || 'Upload failed', 'error');
+          return;
+        }
+
+        const p = plans[selected];
+        const balance = Number(artistData.walletBalance || 0);
+        const walletUsed = Math.min(balance, p.price);
+        await db.collection('planPayments').add({
+          artistId: currentUser.uid,
+          artistName: artistData.fullName || artistData.displayName || '',
+          artistEmail: artistData.email || '',
+          planType: selected,
+          planPrice: p.price,
+          walletAmountUsed: walletUsed,
+          amountPaid: p.price - walletUsed,
+          screenshotUrl: data.url,
+          screenshotFileId: data.fileId,
+          status: 'pending',
+          rejectionReason: null,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+          processedAt: null
+        });
+        markRequest();
+        showToast('Payment request submitted. It is now under admin review.', 'success');
+        shotFile = null;
+        $('shotInput').value = '';
+        $('shotPreview').hidden = true;
+        $('purchasePanel').hidden = true;
+        selected = null;
+        document.querySelectorAll('.plan-option').forEach(function (c) { c.classList.remove('selected'); });
+        const paySnap = await db.collection('planPayments').where('artistId', '==', currentUser.uid).limit(10).get();
+        renderPayments(paySnap.docs.map(function (d) { return d.data(); }));
+      } catch (err) {
+        showToast((err && err.message) ? err.message : 'Could not submit request. Please try again.', 'error');
+      } finally {
+        submitting = false;
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-paper-plane"></i> Submit Payment Request';
+      }
+    });
+
+    function renderPayments(list) {
+      const wrap = $('payHistory');
+      const pending = list.filter(function (p) { return p.status === 'pending'; });
+      if (pending.length) {
+        $('pendingCard').hidden = false;
+        $('pendingInfo').textContent = pending[0].planType.charAt(0).toUpperCase() + pending[0].planType.slice(1) +
+          ' plan \u00B7 ' + fmtTs(pending[0].createdAt);
+      } else {
+        $('pendingCard').hidden = true;
+      }
+      if (!list.length) { $('historyCard').hidden = true; return; }
+      $('historyCard').hidden = false;
+      wrap.innerHTML = list.map(function (p) {
+        const cls = p.status === 'approved' ? 'approved' : (p.status === 'rejected' ? 'rejected' : 'pending');
+        return '<div class="pay-status">' +
+          '<div style="width:38px;height:38px;border-radius:50%;background:#FFF0F5;color:#FF69B4;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0"><i class="fas fa-crown"></i></div>' +
+          '<div style="flex:1"><b style="font-size:13px;display:block">' + p.planType.charAt(0).toUpperCase() + p.planType.slice(1) + ' Plan \u00B7 \u20B9' + fmt(p.planPrice) + '</b>' +
+          '<span style="font-size:11px;color:var(--text-muted)">' + fmtTs(p.createdAt) +
+          (p.status === 'rejected' && p.rejectionReason ? (' \u00B7 Reason: ' + p.rejectionReason) : '') + '</span></div>' +
+          '<span class="status-badge ' + cls + '">' + p.status.charAt(0).toUpperCase() + p.status.slice(1) + '</span>' +
+          '</div>';
+      }).join('');
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/service-worker.js');
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "name": "wedbook-functions",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Netlify Functions dependencies for Wedbook (ImageKit + secure wallet).",
+  "dependencies": {
+    "firebase-admin": "12.7.0"
+  }
+}

@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="description" content="Service details on Wedbook - photos, pricing, reviews and booking."/>
+  <title>Service Details - Wedbook</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="/manifest.json"/>
+  <meta name="theme-color" content="#FF69B4"/>
+  <link rel="apple-touch-icon" href="/icons/icon-192.png"/>
+
+  <!-- Font Awesome 6.5 Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+  <!-- Google Fonts: Poppins + Open Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet"/>
+
+  <!-- Firebase compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root{
+      --primary:#FFB6C1;--secondary:#FF69B4;--accent:#FF6B81;--bg:#FFFFFF;
+      --card-bg:#FFFFFF;--page-bg:#FFF5F7;--text-dark:#333333;--text-light:#666666;
+      --text-muted:#999999;--success:#4CAF50;--error:#F44336;--warning:#FF9800;
+      --info:#2196F3;--border:#F0F0F0;--skeleton-bg:#F0F0F0;--skeleton-shine:#E0E0E0;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    [hidden]{display:none !important}
+    body{min-height:100vh;background:var(--page-bg);color:var(--text-dark);font-family:'Open Sans',sans-serif;padding-bottom:150px;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+
+    #offlineBanner{position:fixed;top:0;left:0;right:0;z-index:999;background:var(--error);color:#fff;font-size:13px;font-weight:600;text-align:center;padding:10px 16px;transform:translateY(-110%);transition:transform .3s ease}
+    #offlineBanner.show{transform:translateY(0)}
+    #offlineBanner.online{background:var(--success)}
+
+    .header{position:sticky;top:0;z-index:100;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+    .header-inner{max-width:500px;margin:0 auto;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+    .header .logo{font-family:'Poppins',sans-serif;font-weight:700;font-size:20px;letter-spacing:.4px;text-decoration:none}
+    .header .logo .wed{color:#FF69B4}
+    .header .logo .book{color:#333333}
+    .bell-wrap{position:relative;display:inline-flex;width:40px;height:40px}
+    .bell-wrap a{display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;color:#333333;transition:all .3s ease}
+    .bell-wrap a:hover{background:#FFF0F5;color:#FF69B4}
+    .bell-wrap i{font-size:19px}
+    .badge{position:absolute;top:-1px;right:-3px;background:#FF69B4;color:#fff;font-size:10px;font-weight:600;min-width:16px;height:16px;border-radius:8px;display:none;align-items:center;justify-content:center;padding:0 4px;border:2px solid #fff}
+
+    .page{max-width:500px;margin:0 auto;padding:0 20px 40px}
+
+    .skeleton{background:var(--skeleton-bg);position:relative;overflow:hidden;border-radius:8px}
+    .skeleton::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);animation:shimmer 1.3s infinite}
+    @keyframes shimmer{100%{transform:translateX(100%)}}
+    .white-card{background:var(--card-bg);border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+
+    /* gallery (3:4, touch swipe + dots) */
+    .gallery{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:12px;position:relative}
+    .gallery::-webkit-scrollbar{display:none}
+    .g-slide{flex:0 0 100%;scroll-snap-align:center;aspect-ratio:3/4;background:var(--skeleton-bg);cursor:zoom-in}
+    .g-slide img{width:100%;height:100%;object-fit:cover;display:block}
+    .gallery-dots{display:flex;justify-content:center;gap:6px;margin:10px 0 14px}
+    .gdot{width:7px;height:7px;border-radius:4px;background:#E0E0E0;border:none;padding:0;transition:all .3s ease}
+    .gdot.active{background:#FF69B4;width:18px}
+    .heart-fab{position:absolute;top:12px;left:12px;width:38px;height:38px;border-radius:50%;border:none;background:rgba(255,255,255,.94);color:#999;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.12);z-index:5;transition:all .3s ease}
+    .heart-fab.active{color:#FF69B4}
+    .heart-fab:active{transform:scale(.9)}
+
+    /* detail card */
+    .detail-card{padding:16px;margin-bottom:14px}
+    .title-row{display:flex;align-items:flex-start;gap:10px}
+    .title-row h1{font-family:'Poppins',sans-serif;font-weight:600;font-size:18px;flex:1;line-height:1.35}
+    .share-btn{width:38px;height:38px;border-radius:50%;border:1.5px solid var(--border);background:#fff;color:#FF69B4;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .3s ease}
+    .share-btn:hover{border-color:#FF69B4}
+    .chip-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+    .chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:14px;background:#FFF0F5;color:#FF69B4;font-size:12px;font-weight:600}
+    .chip i{font-size:11px}
+    .price{font-family:'Poppins',sans-serif;font-weight:600;font-size:20px;color:#FF69B4;margin-top:12px}
+    .rating-row{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+    .stars{color:#FF9800;font-size:14px;letter-spacing:1px}
+    .stars .fa-regular{color:#CCCCCC}
+    .rating-num{font-family:'Poppins',sans-serif;font-weight:600;font-size:14px}
+    .rating-count{font-size:12px;color:var(--text-muted)}
+    .dist-row{font-size:13px;color:var(--text-light);margin-top:8px}
+    .dist-row i{color:#FF69B4;margin-right:5px}
+    .outline-btn{margin-top:14px;width:100%;height:44px;border-radius:25px;background:#fff;border:1.5px solid #FF69B4;color:#FF69B4;font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .3s ease}
+    .outline-btn:hover{background:#FFF0F5}
+    .outline-btn:active{transform:scale(.98)}
+    .divider{height:1px;background:var(--border);margin:16px 0}
+    .sub-head{font-family:'Poppins',sans-serif;font-weight:600;font-size:15px;margin-bottom:8px}
+    .desc{font-size:14px;color:var(--text-light);line-height:1.65;white-space:pre-line}
+
+    /* artist row */
+    .artist-row{display:flex;align-items:center;gap:12px}
+    .artist-photo{width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid var(--primary);flex-shrink:0}
+    .artist-photo-ph{width:48px;height:48px;border-radius:50%;background:#FFF0F5;color:#FF69B4;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+    .artist-info{flex:1;min-width:0}
+    .artist-info b{font-family:'Poppins',sans-serif;font-size:14px;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .artist-info span{font-size:12px;color:var(--text-muted)}
+    .artist-info span i{color:#FF9800;font-size:11px}
+
+    /* reviews */
+    .review-card{padding:12px 0;border-bottom:1px solid var(--border)}
+    .review-card:last-child{border-bottom:none}
+    .review-head{display:flex;align-items:center;gap:10px}
+    .review-avatar{width:34px;height:34px;border-radius:50%;object-fit:cover;flex-shrink:0}
+    .review-avatar-ph{width:34px;height:34px;border-radius:50%;background:#FFF0F5;color:#FF69B4;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+    .review-who{flex:1;min-width:0}
+    .review-who b{font-size:13px;font-weight:600;display:block}
+    .review-who span{font-size:11px;color:var(--text-muted)}
+    .review-stars{color:#FF9800;font-size:12px;letter-spacing:1px}
+    .review-stars .fa-regular{color:#CCCCCC}
+    .review-text{font-size:13px;color:var(--text-light);line-height:1.6;margin-top:8px}
+    .load-more-btn{margin-top:12px;width:100%;height:40px;border-radius:20px;border:1.5px solid var(--border);background:#fff;color:var(--text-light);font-family:'Poppins',sans-serif;font-weight:500;font-size:13px;cursor:pointer;transition:all .3s ease}
+    .load-more-btn:hover{border-color:#FF69B4;color:#FF69B4}
+
+    /* empty + error */
+    .empty{padding:28px 16px;text-align:center}
+    .empty i{font-size:30px;color:#CCCCCC}
+    .empty p{font-size:13px;color:var(--text-muted);margin-top:8px}
+    .error-card{padding:28px 20px;text-align:center;margin-top:16px}
+    .error-card i{font-size:34px;color:var(--error)}
+    .error-card h3{font-family:'Poppins',sans-serif;font-weight:600;font-size:16px;margin-top:12px}
+    .error-card p{font-size:13px;color:var(--text-light);margin-top:6px}
+    .retry-btn{margin-top:16px;height:44px;padding:0 24px;border-radius:25px;border:none;background:#FF69B4;color:#fff;font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;transition:all .3s ease}
+
+    /* sticky book bar */
+    .book-bar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:500px;background:#fff;box-shadow:0 -2px 12px rgba(0,0,0,.08);display:flex;align-items:center;gap:12px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:90;border-top:1px solid var(--border)}
+    .book-price{flex:1;min-width:0}
+    .book-price span{display:block;font-size:11px;color:var(--text-muted)}
+    .book-price b{font-family:'Poppins',sans-serif;font-weight:600;font-size:17px}
+    .book-btn{height:46px;padding:0 26px;border-radius:25px;background:#FF69B4;color:#fff;font-family:'Poppins',sans-serif;font-weight:600;font-size:15px;text-decoration:none;display:flex;align-items:center;gap:8px;box-shadow:0 6px 16px rgba(255,105,180,.3);transition:all .3s ease;flex-shrink:0}
+    .book-btn:hover{filter:brightness(.96)}
+    .book-btn:active{transform:scale(.98)}
+
+    /* bottom nav - fixed directly above the sticky book bar */
+    .bottom-nav{position:fixed;bottom:calc(66px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:100%;max-width:500px;height:60px;background:#fff;border-top:1px solid #F0F0F0;display:flex;z-index:89}
+    .nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;color:#999;font-size:11px;font-family:'Open Sans',sans-serif;transition:color .3s ease;cursor:pointer}
+    .nav-item i{font-size:20px}
+    .nav-item.active{color:#FF69B4}
+    .nav-icon-wrap{position:relative;display:inline-flex}
+    .nav-badge{position:absolute;top:-7px;right:-13px;background:#FF69B4;color:#fff;font-size:10px;font-weight:600;min-width:16px;height:16px;border-radius:8px;display:none;align-items:center;justify-content:center;padding:0 4px;border:2px solid #fff}
+
+    /* fullscreen image viewer (zoom) */
+    .viewer{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:1700;display:flex;flex-direction:column}
+    .viewer-top{display:flex;justify-content:flex-end;padding:14px}
+    .viewer-close{width:40px;height:40px;border-radius:50%;border:none;background:rgba(255,255,255,.15);color:#fff;font-size:16px;cursor:pointer}
+    .viewer-track{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;align-items:center}
+    .viewer-track::-webkit-scrollbar{display:none}
+    .v-slide{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;padding:0 8px}
+    .v-slide img{max-width:100%;max-height:76vh;object-fit:contain}
+    .viewer-nav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:none;background:rgba(255,255,255,.18);color:#fff;font-size:15px;cursor:pointer}
+    .viewer-prev{left:10px}
+    .viewer-next{right:10px}
+    .viewer-dots{display:flex;justify-content:center;gap:6px;padding:14px 0 20px}
+    .viewer-dots .gdot{background:rgba(255,255,255,.35)}
+    .viewer-dots .gdot.active{background:#FF69B4}
+
+    /* share modal */
+    .share-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1650;display:flex;align-items:flex-end;justify-content:center}
+    .share-sheet{background:#fff;border-radius:18px 18px 0 0;width:100%;max-width:500px;padding:20px 20px calc(24px + env(safe-area-inset-bottom));animation:sheetIn .25s ease}
+    @keyframes sheetIn{from{transform:translateY(40px);opacity:0}to{transform:translateY(0);opacity:1}}
+    .share-sheet h3{font-family:'Poppins',sans-serif;font-weight:600;font-size:16px;text-align:center;margin-bottom:16px}
+    .share-opt{display:flex;align-items:center;gap:14px;width:100%;height:52px;border:none;background:none;border-bottom:1px solid var(--border);font-family:'Open Sans',sans-serif;font-size:14px;color:var(--text-dark);cursor:pointer;text-align:left}
+    .share-opt:last-of-type{border-bottom:none}
+    .share-opt i{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:16px}
+    .share-opt .so-copy{background:#FFF0F5;color:#FF69B4}
+    .share-opt .so-wa{background:#E8F5E9;color:#4CAF50}
+    .share-cancel{margin-top:14px;width:100%;height:44px;border-radius:25px;border:1.5px solid var(--border);background:#fff;color:var(--text-light);font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;cursor:pointer}
+
+    #toastContainer{position:fixed;bottom:120px;left:50%;transform:translateX(-50%);z-index:1800;display:flex;flex-direction:column;gap:8px;width:min(92vw,360px);pointer-events:none}
+    .toast{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:12px;color:#fff;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.15);animation:toastIn .3s ease}
+    .toast.success{background:var(--success)}
+    .toast.error{background:var(--error)}
+    .toast.warning{background:var(--warning)}
+    .toast.info{background:var(--info)}
+    .toast.hide{opacity:0;transform:translateY(8px);transition:all .3s ease}
+    @keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+    .maintenance-overlay{position:fixed;inset:0;background:var(--page-bg);z-index:2000;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px}
+    .maintenance-overlay.show{display:flex}
+    .maintenance-overlay .maint-icon{font-size:46px;color:#FF69B4;margin-bottom:18px;animation:maintSpin 3s linear infinite}
+    @keyframes maintSpin{100%{transform:rotate(360deg)}}
+    .maintenance-overlay h2{font-family:'Poppins',sans-serif;font-weight:600;font-size:20px}
+    .maintenance-overlay p{font-size:14px;color:var(--text-light);margin-top:10px;max-width:340px;line-height:1.6}
+    .maintenance-overlay .maint-contact{font-size:12px;color:var(--text-muted)}
+  </style>
+</head>
+<body>
+  <div id="offlineBanner" role="alert">You are offline</div>
+
+  <div id="maintenanceOverlay" class="maintenance-overlay">
+    <i class="fas fa-screwdriver-wrench maint-icon"></i>
+    <h2>We'll Be Right Back</h2>
+    <p id="maintMessage">We are performing scheduled maintenance. Please check back soon.</p>
+    <p class="maint-contact" id="maintContact"></p>
+  </div>
+
+  <header class="header">
+    <div class="header-inner">
+      <a class="logo" href="index.html" aria-label="Wedbook home"><span class="wed">Wed</span><span class="book">book</span></a>
+      <div class="bell-wrap">
+        <a href="notifications.html" aria-label="Notifications"><i class="fas fa-bell"></i></a>
+        <span class="badge" id="bellBadge">0</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <!-- skeleton -->
+    <div id="skeletonView">
+      <div class="skeleton" style="aspect-ratio:3/4;border-radius:12px"></div>
+      <div class="white-card detail-card" style="margin-top:14px">
+        <div class="skeleton" style="height:18px;width:70%"></div>
+        <div class="skeleton" style="height:14px;width:40%;margin-top:12px"></div>
+        <div class="skeleton" style="height:14px;width:90%;margin-top:12px"></div>
+        <div class="skeleton" style="height:14px;width:60%;margin-top:8px"></div>
+      </div>
+    </div>
+
+    <div id="errorView" hidden>
+      <div class="white-card error-card">
+        <i class="fas fa-circle-exclamation"></i>
+        <h3>Service not available</h3>
+        <p id="errorMsg">This service may have been removed. Please go back and browse other services.</p>
+        <a class="retry-btn" href="index.html"><i class="fas fa-house"></i> Back to Home</a>
+      </div>
+    </div>
+
+    <div id="content" hidden>
+      <!-- gallery -->
+      <div style="position:relative">
+        <div class="gallery" id="gallery"></div>
+        <button type="button" class="heart-fab" id="detailHeart" aria-label="Toggle wishlist"><i class="far fa-heart"></i></button>
+      </div>
+      <div class="gallery-dots" id="galDots"></div>
+
+      <!-- main info -->
+      <div class="white-card detail-card">
+        <div class="title-row">
+          <h1 id="svcTitle"></h1>
+          <button type="button" class="share-btn" id="shareBtn" aria-label="Share"><i class="fas fa-share-nodes"></i></button>
+        </div>
+        <div class="chip-row" id="chipRow"></div>
+        <p class="price" id="svcPrice"></p>
+        <div class="rating-row" id="ratingRow"></div>
+        <p class="dist-row" id="distRow" hidden></p>
+        <button type="button" class="outline-btn" id="viewReviewsBtn"><i class="fas fa-comments"></i> View all reviews</button>
+        <div class="divider"></div>
+        <h3 class="sub-head">Description</h3>
+        <p class="desc" id="svcDesc"></p>
+      </div>
+
+      <!-- artist -->
+      <div class="white-card detail-card">
+        <h3 class="sub-head">Artist</h3>
+        <div class="artist-row" id="artistRow"></div>
+      </div>
+
+      <!-- reviews -->
+      <div class="white-card detail-card" id="reviewsCard">
+        <h3 class="sub-head" id="reviewsTitle">Reviews</h3>
+        <div id="reviewsList"></div>
+        <div id="reviewsEmpty" class="empty" hidden>
+          <i class="fas fa-comment-dots"></i>
+          <p>No reviews yet. Book this service and be the first to review.</p>
+        </div>
+        <button type="button" class="load-more-btn" id="loadMoreReviews" hidden>Load More Reviews</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- bottom nav + sticky book bar -->
+  <nav class="bottom-nav">
+    <a class="nav-item active" href="index.html"><i class="fas fa-house"></i><span>Home</span></a>
+    <a class="nav-item" href="search.html"><i class="fas fa-magnifying-glass"></i><span>Search</span></a>
+    <a class="nav-item" href="bookings.html"><i class="fas fa-calendar-check"></i><span>Bookings</span></a>
+    <a class="nav-item" href="wishlist.html" id="navWishlist">
+      <span class="nav-icon-wrap"><i class="fas fa-heart"></i><span class="nav-badge" id="wNavBadge">0</span></span>
+      <span>Wishlist</span>
+    </a>
+    <a class="nav-item" href="profile.html"><i class="fas fa-user"></i><span>Profile</span></a>
+  </nav>
+
+  <div class="book-bar" id="bookBar" hidden>
+    <div class="book-price">
+      <span id="barLabel">Price</span>
+      <b id="barPrice"></b>
+    </div>
+    <a class="book-btn" id="bookBtn" href="#"><i class="fas fa-calendar-check"></i> Book Now</a>
+  </div>
+
+  <!-- fullscreen viewer -->
+  <div class="viewer" id="viewer" hidden>
+    <div class="viewer-top">
+      <button type="button" class="viewer-close" id="viewerClose" aria-label="Close"><i class="fas fa-xmark"></i></button>
+    </div>
+    <div class="viewer-track" id="viewerTrack"></div>
+    <button type="button" class="viewer-nav viewer-prev" id="viewerPrev" aria-label="Previous"><i class="fas fa-chevron-left"></i></button>
+    <button type="button" class="viewer-nav viewer-next" id="viewerNext" aria-label="Next"><i class="fas fa-chevron-right"></i></button>
+    <div class="viewer-dots" id="viewerDots"></div>
+  </div>
+
+  <!-- share sheet -->
+  <div class="share-overlay" id="shareOverlay" hidden>
+    <div class="share-sheet">
+      <h3>Share this service</h3>
+      <button type="button" class="share-opt" id="copyLinkBtn">
+        <i class="fas fa-copy so-copy"></i> Copy Link
+      </button>
+      <button type="button" class="share-opt" id="waShareBtn">
+        <i class="fab fa-whatsapp so-wa"></i> Share on WhatsApp
+      </button>
+      <button type="button" class="share-cancel" id="shareCancelBtn">Cancel</button>
+    </div>
+  </div>
+
+  <div id="toastContainer" aria-live="polite"></div>
+
+  <script>
+    /* ---------------- Firebase ---------------- */
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVdJhnLb7N_8UknVR_KHHqfqbCnZBr2a8",
+      authDomain: "wedbook-6b423.firebaseapp.com",
+      projectId: "wedbook-6b423",
+      storageBucket: "wedbook-6b423.firebasestorage.app",
+      messagingSenderId: "538489432314",
+      appId: "1:538489432314:web:7aa9fee5b60ee267704143"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db   = firebase.firestore();
+    const auth = firebase.auth();
+
+    /* ---------------- state ---------------- */
+    const DEFAULT_COORDS = { lat: 22.5726, lng: 88.3639 };
+    const serviceId = new URLSearchParams(window.location.search).get('id');
+    let currentUser = null;
+    let userData = null;
+    let service = null;
+    let artist = null;
+    let reviews = [];
+    let reviewsShown = 5;
+    let currentImage = 0;
+    const listeners = [];
+    let wishlistIds = new Set();
+
+    const $ = function (id) { return document.getElementById(id); };
+    function esc(s) {
+      return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function fmt(n) { return Number(n || 0).toLocaleString('en-IN'); }
+    function priceText(s) {
+      return s.priceType === 'range'
+        ? ('\u20B9' + fmt(s.priceMin) + ' - \u20B9' + fmt(s.priceMax))
+        : ('\u20B9' + fmt(s.price));
+    }
+    function priceShort(s) {
+      return s.priceType === 'range'
+        ? ('from \u20B9' + fmt(s.priceMin))
+        : ('\u20B9' + fmt(s.price));
+    }
+    function haversine(lat1, lng1, lat2, lng2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLng = (lng2 - lng1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+        Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+    function starsHtml(rating, size) {
+      const r = Number(rating) || 0;
+      let html = '';
+      for (let i = 1; i <= 5; i++) {
+        if (r >= i) { html += '<i class="fas fa-star"></i>'; }
+        else if (r >= i - 0.5) { html += '<i class="fas fa-star-half-stroke"></i>'; }
+        else { html += '<i class="fa-regular fa-star"></i>'; }
+      }
+      return '<span class="stars"' + (size ? ' style="font-size:' + size + 'px"' : '') + '>' + html + '</span>';
+    }
+
+    /* ---------------- Toast ---------------- */
+    const toastContainer = $('toastContainer');
+    const TOAST_ICONS = { success:'fas fa-circle-check', error:'fas fa-circle-xmark', warning:'fas fa-triangle-exclamation', info:'fas fa-circle-info' };
+    function showToast(message, type) {
+      type = TOAST_ICONS[type] ? type : 'info';
+      const t = document.createElement('div');
+      t.className = 'toast ' + type;
+      t.setAttribute('role', 'status');
+      const ic = document.createElement('i'); ic.className = TOAST_ICONS[type];
+      const tx = document.createElement('span'); tx.textContent = message;
+      t.appendChild(ic); t.appendChild(tx); toastContainer.appendChild(t);
+      setTimeout(function () { t.classList.add('hide'); setTimeout(function () { t.remove(); }, 300); }, 3000);
+    }
+
+    /* ---------------- Offline / Online ---------------- */
+    const offlineBanner = $('offlineBanner');
+    let bannerTimer = null;
+    function setNetBanner(online) {
+      clearTimeout(bannerTimer);
+      if (online) {
+        offlineBanner.textContent = 'Back online!';
+        offlineBanner.classList.add('online'); offlineBanner.classList.add('show');
+        bannerTimer = setTimeout(function () { offlineBanner.classList.remove('show'); offlineBanner.classList.remove('online'); }, 2500);
+      } else {
+        offlineBanner.textContent = 'You are offline';
+        offlineBanner.classList.remove('online'); offlineBanner.classList.add('show');
+      }
+    }
+    window.addEventListener('offline', function () { setNetBanner(false); });
+    window.addEventListener('online', function () { setNetBanner(true); });
+    if (!navigator.onLine) { setNetBanner(false); }
+
+    /* ---------------- settings + maintenance ---------------- */
+    const SETTINGS_TTL = 30 * 60 * 1000;
+    function readCachedSettings() {
+      try {
+        const raw = localStorage.getItem('platformSettings');
+        if (!raw) { return null; }
+        const obj = JSON.parse(raw);
+        if (obj && obj.savedAt && (Date.now() - obj.savedAt) < SETTINGS_TTL) { return obj.data; }
+        return null;
+      } catch (e) { return null; }
+    }
+    async function getPlatformSettings(force) {
+      const cached = force ? null : readCachedSettings();
+      if (cached) { return cached; }
+      const snap = await db.collection('settings').doc('platform').get();
+      const data = snap.exists ? snap.data() : {};
+      try { localStorage.setItem('platformSettings', JSON.stringify({ savedAt: Date.now(), data: data })); } catch (e) {}
+      return data;
+    }
+    function showMaintenance(s) {
+      $('maintMessage').textContent = s.maintenanceMessage || 'We are performing scheduled maintenance. Please check back soon.';
+      let c = '';
+      if (s.contactEmail) { c += s.contactEmail; }
+      if (s.contactPhone) { c += (c ? '  |  ' : '') + s.contactPhone; }
+      $('maintContact').textContent = c;
+      $('maintenanceOverlay').classList.add('show');
+    }
+    async function checkMaintenance() {
+      try {
+        const s = await getPlatformSettings();
+        if (s && s.maintenanceMode) { showMaintenance(s); }
+      } catch (e) {}
+    }
+
+    /* ---------------- auth guard ---------------- */
+    function forceLogout() {
+      listeners.forEach(function (fn) { try { fn(); } catch (e) {} });
+      listeners.length = 0;
+      auth.signOut().then(function () {
+        try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
+        window.location.replace('login.html');
+      });
+    }
+    auth.onAuthStateChanged(async function (user) {
+      if (!user) { window.location.replace('login.html'); return; }
+      if (currentUser) { return; }
+      currentUser = user;
+      checkMaintenance();
+      try {
+        if (!serviceId) { throw new Error('No service selected. Please browse services and try again.'); }
+        const uSnap = await db.collection('users').doc(user.uid).get();
+        if (!uSnap.exists) { window.location.replace('profile.html'); return; }
+        userData = uSnap.data();
+        if (userData.isBlocked) { showToast('Your account has been blocked by the admin.', 'error'); setTimeout(forceLogout, 1200); return; }
+        if (!userData.profileComplete) { window.location.replace('profile.html'); return; }
+        startBellListener();
+        await loadPage();
+      } catch (err) {
+        showError((err && err.message) ? err.message : 'This service may have been removed.');
+      }
+    });
+
+    function showError(msg) {
+      $('skeletonView').hidden = true;
+      $('content').hidden = true;
+      $('bookBar').hidden = true;
+      $('errorMsg').textContent = msg;
+      $('errorView').hidden = false;
+    }
+
+    /* ---------------- bell badge ---------------- */
+    let bellStarted = false;
+    function startBellListener() {
+      if (bellStarted) { return; }
+      bellStarted = true;
+      const un = db.collection('notifications')
+        .where('recipientId', '==', currentUser.uid)
+        .where('recipientType', '==', 'user')
+        .where('isRead', '==', false)
+        .onSnapshot(function (snap) { setBadge($('bellBadge'), snap.size); }, function (err) {});
+      listeners.push(un);
+    }
+    function setBadge(el, n) {
+      if (!el) { return; }
+      if (n > 0) { el.textContent = n > 99 ? '99+' : String(n); el.style.display = 'flex'; }
+      else { el.style.display = 'none'; }
+    }
+
+    /* ---------------- load ---------------- */
+    async function loadPage() {
+      const svcSnap = await db.collection('services').doc(serviceId).get();
+      if (!svcSnap.exists || svcSnap.data().isActive === false) {
+        throw new Error('This service is not available right now.');
+      }
+      service = svcSnap.data();
+      service.id = serviceId;
+
+      const [aSnap, rSnap, wlSnap] = await Promise.all([
+        db.collection('artists').doc(service.artistId).get(),
+        db.collection('reviews').where('serviceId', '==', serviceId).limit(50).get(),
+        db.collection('users').doc(currentUser.uid).collection('wishlist').limit(200).get()
+      ]);
+      artist = aSnap.exists ? aSnap.data() : null;
+      reviews = rSnap.docs.map(function (d) { return d.data(); })
+        .filter(function (r) { return r.isVisible !== false; })
+        .sort(function (a, b) {
+          const ta = a.createdAt && a.createdAt.seconds ? a.createdAt.seconds : 0;
+          const tb = b.createdAt && b.createdAt.seconds ? b.createdAt.seconds : 0;
+          return tb - ta;
+        });
+      wishlistIds = new Set(wlSnap.docs.map(function (d) { return d.id; }));
+      setBadge($('wNavBadge'), wishlistIds.size);
+
+      renderAll();
+    }
+
+    /* ---------------- render ---------------- */
+    function renderAll() {
+      renderGallery();
+      renderInfo();
+      renderArtist();
+      renderReviews();
+      renderBookBar();
+      renderHeart();
+      $('skeletonView').hidden = true;
+      $('content').hidden = false;
+      $('bookBar').hidden = false;
+    }
+
+    function renderGallery() {
+      const images = (service.images && service.images.length) ? service.images : [];
+      const track = $('gallery');
+      const dots = $('galDots');
+      track.innerHTML = ''; dots.innerHTML = '';
+      if (!images.length) {
+        const slide = document.createElement('div');
+        slide.className = 'g-slide';
+        slide.innerHTML = '<i class="fas fa-image" style="font-size:44px;color:#CCCCCC;margin:auto"></i>';
+        track.appendChild(slide);
+        dots.hidden = true;
+        return;
+      }
+      dots.hidden = false;
+      images.forEach(function (img, i) {
+        const slide = document.createElement('div');
+        slide.className = 'g-slide';
+        slide.setAttribute('data-idx', i);
+        const el = document.createElement('img');
+        el.src = img.url || ''; el.alt = service.title || 'Service photo'; el.loading = 'lazy';
+        slide.appendChild(el);
+        slide.addEventListener('click', function () { openViewer(i); });
+        track.appendChild(slide);
+
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'gdot' + (i === 0 ? ' active' : '');
+        dot.setAttribute('aria-label', 'Photo ' + (i + 1));
+        dot.addEventListener('click', function () {
+          track.scrollTo({ left: track.clientWidth * i, behavior: 'smooth' });
+        });
+        dots.appendChild(dot);
+      });
+      track.onscroll = function () {
+        const idx = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+        if (idx !== currentImage) { currentImage = idx; syncDots(dots, idx); }
+      };
+    }
+
+    function syncDots(container, idx) {
+      for (let i = 0; i < container.children.length; i++) {
+        container.children[i].className = 'gdot' + (i === idx ? ' active' : '');
+      }
+    }
+
+    function renderInfo() {
+      $('svcTitle').textContent = service.title || 'Service';
+      const chips = [];
+      if (service.categoryName) { chips.push('<span class="chip"><i class="fas fa-tag"></i>' + esc(service.categoryName) + '</span>'); }
+      if (service.city) { chips.push('<span class="chip"><i class="fas fa-city"></i>' + esc(service.city) + '</span>'); }
+      $('chipRow').innerHTML = chips.join('');
+
+      $('svcPrice').textContent = priceText(service);
+      $('barPrice').textContent = priceText(service);
+      $('barLabel').textContent = service.priceType === 'range' ? 'Starting from' : 'Price';
+
+      const avg = artist ? Number(artist.averageRating || 0) : 0;
+      const count = artist ? Number(artist.totalReviews || 0) : 0;
+      $('ratingRow').innerHTML = starsHtml(avg) +
+        '<span class="rating-num">' + avg.toFixed(1) + '</span>' +
+        '<span class="rating-count">(' + count + ' review' + (count === 1 ? '' : 's') + ')</span>';
+
+      /* distance from user */
+      if (typeof userData.latitude === 'number' && userData.latitude !== 0 &&
+          typeof service.artistLatitude === 'number') {
+        const d = haversine(userData.latitude, userData.longitude, service.artistLatitude, service.artistLongitude);
+        $('distRow').innerHTML = '<i class="fas fa-location-dot"></i>' + d.toFixed(1) + ' km away from you';
+        $('distRow').hidden = false;
+      } else {
+        $('distRow').hidden = true;
+      }
+
+      $('svcDesc').textContent = service.description || 'No description provided for this service.';
+    }
+
+    function renderArtist() {
+      const name = (artist && (artist.fullName || artist.displayName)) || service.artistName || 'Artist';
+      const photo = (artist && artist.profilePhotoUrl) || service.artistPhoto || '';
+      const avg = artist ? Number(artist.averageRating || 0) : 0;
+      const count = artist ? Number(artist.totalReviews || 0) : 0;
+      const city = (artist && artist.city) || service.artistCity || '';
+      $('artistRow').innerHTML =
+        (photo
+          ? '<img class="artist-photo" src="' + esc(photo) + '" alt="Artist"/>'
+          : '<div class="artist-photo-ph"><i class="fas fa-user"></i></div>') +
+        '<div class="artist-info"><b>' + esc(name) + '</b>' +
+        '<span><i class="fas fa-star"></i> ' + avg.toFixed(1) + ' (' + count + ' reviews)' + (city ? (' \u00B7 ' + esc(city)) : '') + '</span></div>';
+    }
+
+    function fmtDate(ts) {
+      if (ts && ts.seconds) {
+        return new Date(ts.seconds * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+      return '';
+    }
+
+    function reviewCard(r) {
+      const initials = String(r.userName || 'U').charAt(0).toUpperCase();
+      return '<div class="review-card">' +
+        '<div class="review-head">' +
+        (r.userPhoto
+          ? '<img class="review-avatar" src="' + esc(r.userPhoto) + '" alt=""/>'
+          : '<div class="review-avatar-ph">' + esc(initials) + '</div>') +
+        '<div class="review-who"><b>' + esc(r.userName || 'Wedbook User') + '</b><span>' + esc(fmtDate(r.createdAt)) + '</span></div>' +
+        '<span class="review-stars">' + (function () {
+          let h = '';
+          for (let i = 1; i <= 5; i++) {
+            h += '<i class="' + (Number(r.rating) >= i ? 'fas' : 'fa-regular') + ' fa-star"></i>';
+          }
+          return h;
+        })() + '</span>' +
+        '</div>' +
+        '<p class="review-text">' + esc(r.text || '') + '</p>' +
+        '</div>';
+    }
+
+    function renderReviews() {
+      $('reviewsTitle').textContent = 'Reviews (' + reviews.length + ')';
+      if (!reviews.length) {
+        $('reviewsList').innerHTML = '';
+        $('reviewsEmpty').hidden = false;
+        $('loadMoreReviews').hidden = true;
+        return;
+      }
+      $('reviewsEmpty').hidden = true;
+      $('reviewsList').innerHTML = reviews.slice(0, reviewsShown).map(reviewCard).join('');
+      $('loadMoreReviews').hidden = reviews.length <= reviewsShown;
+    }
+
+    $('loadMoreReviews').addEventListener('click', function () {
+      reviewsShown += 5;
+      renderReviews();
+    });
+
+    function renderBookBar() {
+      $('bookBtn').href = 'book.html?serviceId=' + encodeURIComponent(serviceId);
+    }
+
+    /* ---------------- wishlist heart ---------------- */
+    function renderHeart() {
+      const active = wishlistIds.has(serviceId);
+      const btn = $('detailHeart');
+      btn.classList.toggle('active', active);
+      btn.innerHTML = '<i class="' + (active ? 'fas' : 'far') + ' fa-heart"></i>';
+    }
+    $('detailHeart').addEventListener('click', function () {
+      const ref = db.collection('users').doc(currentUser.uid).collection('wishlist').doc(serviceId);
+      const wasIn = wishlistIds.has(serviceId);
+      const p = wasIn
+        ? ref.delete().then(function () { wishlistIds.delete(serviceId); showToast('Removed from wishlist', 'info'); })
+        : ref.set({ serviceId: serviceId, addedAt: firebase.firestore.FieldValue.serverTimestamp() })
+              .then(function () { wishlistIds.add(serviceId); showToast('Added to wishlist', 'success'); });
+      p.then(function () {
+        setBadge($('wNavBadge'), wishlistIds.size);
+        renderHeart();
+      }).catch(function () {
+        showToast('Could not update wishlist. Try again.', 'error');
+      });
+    });
+
+    /* ---------------- fullscreen viewer (zoom) ---------------- */
+    const viewer = $('viewer');
+    const viewerTrack = $('viewerTrack');
+    function openViewer(startIdx) {
+      const images = (service.images && service.images.length) ? service.images : [];
+      if (!images.length) { return; }
+      viewerTrack.innerHTML = '';
+      const dots = $('viewerDots');
+      dots.innerHTML = '';
+      images.forEach(function (img, i) {
+        const slide = document.createElement('div');
+        slide.className = 'v-slide';
+        const el = document.createElement('img');
+        el.src = img.url || ''; el.alt = 'Photo ' + (i + 1);
+        slide.appendChild(el);
+        viewerTrack.appendChild(slide);
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'gdot' + (i === startIdx ? ' active' : '');
+        dot.addEventListener('click', function () {
+          viewerTrack.scrollTo({ left: viewerTrack.clientWidth * i, behavior: 'smooth' });
+        });
+        dots.appendChild(dot);
+      });
+      viewerTrack.onscroll = function () {
+        const idx = Math.round(viewerTrack.scrollLeft / Math.max(1, viewerTrack.clientWidth));
+        syncDots(dots, idx);
+      };
+      viewer.hidden = false;
+      document.body.style.overflow = 'hidden';
+      setTimeout(function () {
+        viewerTrack.scrollTo({ left: viewerTrack.clientWidth * startIdx });
+        syncDots(dots, startIdx);
+      }, 30);
+    }
+    function closeViewer() {
+      viewer.hidden = true;
+      document.body.style.overflow = '';
+    }
+    $('viewerClose').addEventListener('click', closeViewer);
+    $('viewerPrev').addEventListener('click', function () {
+      viewerTrack.scrollBy({ left: -viewerTrack.clientWidth, behavior: 'smooth' });
+    });
+    $('viewerNext').addEventListener('click', function () {
+      viewerTrack.scrollBy({ left: viewerTrack.clientWidth, behavior: 'smooth' });
+    });
+    viewer.addEventListener('click', function (e) {
+      if (e.target === viewer || e.target === viewerTrack) { closeViewer(); }
+    });
+
+    /* ---------------- share (Web Share API + fallback) ---------------- */
+    const shareOverlay = $('shareOverlay');
+    function shareData() {
+      return {
+        title: service ? service.title : 'Wedbook Service',
+        text: service ? ('Check out "' + service.title + '" on Wedbook!') : 'Check out Wedbook!',
+        url: window.location.href
+      };
+    }
+    $('shareBtn').addEventListener('click', async function () {
+      const data = shareData();
+      if (navigator.share) {
+        try { await navigator.share(data); } catch (e) { /* user cancelled */ }
+      } else {
+        shareOverlay.hidden = false;
+      }
+    });
+    $('shareCancelBtn').addEventListener('click', function () { shareOverlay.hidden = true; });
+    shareOverlay.addEventListener('click', function (e) {
+      if (e.target === shareOverlay) { shareOverlay.hidden = true; }
+    });
+    $('copyLinkBtn').addEventListener('click', async function () {
+      const url = window.location.href;
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast('Link copied', 'success');
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); showToast('Link copied', 'success'); }
+        catch (e2) { showToast('Could not copy link', 'error'); }
+        ta.remove();
+      }
+      shareOverlay.hidden = true;
+    });
+    $('waShareBtn').addEventListener('click', function () {
+      const d = shareData();
+      const text = encodeURIComponent(d.text + ' ' + d.url);
+      window.open('https://wa.me/?text=' + text, '_blank', 'noopener');
+      shareOverlay.hidden = true;
+    });
+
+    /* view all reviews -> scroll to reviews section */
+    $('viewReviewsBtn').addEventListener('click', function () {
+      $('reviewsCard').scrollIntoView({ behavior: 'smooth' });
+    });
+
+    /* ---------------- service worker ---------------- */
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/service-worker.js');
+    }
+  </script>
+</body>
+</html>

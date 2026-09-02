@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="description" content="Wedbook admin - approve artist plan payments."/>
+  <title>Plan Payments - Wedbook Admin</title>
+
+  <link rel="manifest" href="/manifest.json"/>
+  <meta name="theme-color" content="#FF69B4"/>
+  <link rel="apple-touch-icon" href="/icons/icon-192.png"/>
+
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet"/>
+
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root{
+      --primary:#FFB6C1;--secondary:#FF69B4;--accent:#FF6B81;--bg:#FFFFFF;
+      --card-bg:#FFFFFF;--page-bg:#FFF5F7;--text-dark:#333333;--text-light:#666666;
+      --text-muted:#999999;--success:#4CAF50;--error:#F44336;--warning:#FF9800;
+      --info:#2196F3;--border:#F0F0F0;--skeleton-bg:#F0F0F0;--skeleton-shine:#E0E0E0;
+      --sidebar-w:250px;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    [hidden]{display:none !important}
+    body{min-height:100vh;background:var(--page-bg);color:var(--text-dark);font-family:'Open Sans',sans-serif}
+
+    #offlineBanner{position:fixed;top:0;left:0;right:0;z-index:999;background:var(--error);color:#fff;font-size:13px;font-weight:600;text-align:center;padding:10px 16px;transform:translateY(-110%);transition:transform .3s ease}
+    #offlineBanner.show{transform:translateY(0)}
+    #offlineBanner.online{background:var(--success)}
+
+    /* ---------- sidebar ---------- */
+    .sidebar{position:fixed;top:0;left:0;bottom:0;width:var(--sidebar-w);background:#fff;border-right:1px solid var(--border);z-index:200;display:flex;flex-direction:column;transition:transform .3s ease}
+    .sb-logo{height:64px;display:flex;align-items:center;padding:0 20px;border-bottom:1px solid var(--border);text-decoration:none;font-family:'Poppins',sans-serif;font-weight:700;font-size:20px}
+    .sb-logo .wed{color:#FF69B4}
+    .sb-logo .book{color:#FF69B4}
+    .sb-scroll{flex:1;overflow-y:auto;padding:12px 12px 24px}
+    .sb-scroll::-webkit-scrollbar{width:4px}
+    .sb-scroll::-webkit-scrollbar-thumb{background:#F0F0F0;border-radius:2px}
+    .sb-group{font-size:10px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--text-muted);margin:16px 8px 6px}
+    .sb-link{display:flex;align-items:center;gap:12px;height:40px;padding:0 12px;border-radius:10px;text-decoration:none;color:var(--text-light);font-size:13.5px;transition:all .25s ease;margin-bottom:2px}
+    .sb-link i{width:18px;text-align:center;font-size:14px;color:var(--text-muted);transition:color .25s ease}
+    .sb-link:hover{background:#FFF5F7;color:var(--text-dark)}
+    .sb-link:hover i{color:#FF69B4}
+    .sb-link.active{background:#FF69B4;color:#fff}
+    .sb-link.active i{color:#fff}
+    .sb-link .sb-badge{margin-left:auto;background:var(--error);color:#fff;font-size:9px;font-weight:600;min-width:16px;height:16px;border-radius:8px;display:none;align-items:center;justify-content:center;padding:0 4px}
+    .sb-link .sb-badge.show{display:inline-flex}
+    .sb-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:199;display:none}
+    .sb-backdrop.show{display:block}
+
+    /* ---------- main ---------- */
+    .main{margin-left:var(--sidebar-w);min-height:100vh;display:flex;flex-direction:column}
+    .topbar{height:64px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:150}
+    .tb-left{display:flex;align-items:center;gap:14px}
+    .hamburger{display:none;width:40px;height:40px;border:none;background:#FFF0F5;color:#FF69B4;border-radius:10px;font-size:15px;cursor:pointer}
+    .tb-title{font-family:'Poppins',sans-serif;font-weight:600;font-size:17px}
+    .tb-right{display:flex;align-items:center;gap:12px}
+    .tb-admin{display:flex;align-items:center;gap:10px}
+    .tb-avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#FF69B4,#FF6B81);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px}
+    .tb-name{font-size:13px;font-weight:600}
+    .tb-role{font-size:10px;color:var(--text-muted)}
+    .logout-btn{height:38px;padding:0 16px;border-radius:19px;border:1.5px solid var(--border);background:#fff;color:var(--text-light);font-family:'Poppins',sans-serif;font-weight:500;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;transition:all .3s ease}
+    .logout-btn:hover{border-color:var(--error);color:var(--error)}
+
+    .content{flex:1;padding:24px;max-width:1200px;width:100%;margin:0 auto}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:20px}
+    .page-head h1{font-family:'Poppins',sans-serif;font-weight:600;font-size:22px}
+    .updated-line{font-size:12px;color:var(--text-muted);display:flex;align-items:center;gap:8px}
+    .refresh-btn{height:38px;padding:0 16px;border-radius:19px;border:none;background:#FF69B4;color:#fff;font-family:'Poppins',sans-serif;font-weight:500;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;transition:all .3s ease}
+    .refresh-btn:hover{filter:brightness(.96)}
+
+    .skeleton{background:var(--skeleton-bg);position:relative;overflow:hidden;border-radius:8px}
+    .skeleton::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);animation:shimmer 1.3s infinite}
+    @keyframes shimmer{100%{transform:translateX(100%)}}
+
+    /* stat cards */
+    .stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+    @media(max-width:1000px){.stat-grid{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:520px){.stat-grid{grid-template-columns:1fr 1fr;gap:10px}}
+    .stat{background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.06);padding:18px}
+    .stat .st-top{display:flex;align-items:center;justify-content:space-between}
+    .stat .st-ico{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:16px}
+    .st-ico.c1{background:#FFF0F5;color:#FF69B4}
+    .st-ico.c2{background:#E3F2FD;color:#2196F3}
+    .st-ico.c3{background:#FFF3E0;color:#FF9800}
+    .st-ico.c4{background:#E8F5E9;color:#4CAF50}
+    .stat .st-trend{font-size:10px;font-weight:600;color:var(--success);background:#E8F5E9;border-radius:8px;padding:3px 8px}
+    .stat b{font-family:'Poppins',sans-serif;font-weight:700;font-size:26px;display:block;margin-top:12px}
+    .stat span.st-label{font-size:12px;color:var(--text-muted)}
+
+    .sec-title{font-family:'Poppins',sans-serif;font-weight:600;font-size:16px;margin:26px 0 14px}
+    .alert-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+    @media(max-width:900px){.alert-grid{grid-template-columns:1fr}}
+    .alert-card{background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.06);padding:16px;display:flex;align-items:center;gap:14px;text-decoration:none;color:var(--text-dark);transition:transform .3s ease}
+    .alert-card:hover{transform:translateY(-2px)}
+    .alert-ico{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+    .alert-ico.warn{background:#FFF3E0;color:#FF9800}
+    .alert-ico.info{background:#E3F2FD;color:#2196F3}
+    .alert-ico.pink{background:#FFF0F5;color:#FF69B4}
+    .alert-info{flex:1}
+    .alert-info b{font-family:'Poppins',sans-serif;font-size:19px;display:block}
+    .alert-info span{font-size:12px;color:var(--text-muted)}
+    .alert-go{color:#CCCCCC;font-size:13px}
+
+    /* modal */
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1500;display:none;align-items:center;justify-content:center;padding:24px}
+    .modal-overlay.show{display:flex}
+    .modal{background:#fff;border-radius:16px;max-width:340px;width:100%;padding:24px 20px;text-align:center;animation:mIn .25s ease}
+    @keyframes mIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+    .modal i.q-icon{font-size:30px;color:var(--error)}
+    .modal h3{font-family:'Poppins',sans-serif;font-weight:600;font-size:17px;margin-top:10px}
+    .modal p{font-size:13px;color:var(--text-light);margin-top:6px;line-height:1.5}
+    .modal-actions{display:flex;gap:12px;margin-top:18px}
+    .modal-actions button{flex:1;height:44px;border-radius:25px;cursor:pointer;font-family:'Poppins',sans-serif;font-weight:500;font-size:14px}
+    .modal-actions .cancel{background:#fff;border:1.5px solid var(--border);color:var(--text-dark)}
+    .modal-actions .confirm{background:var(--error);border:none;color:#fff}
+
+    #toastContainer{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:1800;display:flex;flex-direction:column;gap:8px;width:min(92vw,360px);pointer-events:none}
+    .toast{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:12px;color:#fff;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.15);animation:toastIn .3s ease}
+    .toast.success{background:var(--success)}
+    .toast.error{background:var(--error)}
+    .toast.warning{background:var(--warning)}
+    .toast.info{background:var(--info)}
+    .toast.hide{opacity:0;transform:translateY(8px);transition:all .3s ease}
+    @keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+    @media(max-width:900px){
+      .sidebar{transform:translateX(-100%)}
+      .sidebar.open{transform:translateX(0)}
+      .main{margin-left:0}
+      .hamburger{display:inline-flex;align-items:center;justify-content:center}
+    }
+
+    /* ---------- page-specific ---------- */
+    .search-row{display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+    .search-box{flex:1;min-width:220px;position:relative}
+    .search-box i{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#BBBBBB;font-size:13px}
+    .search-box input{width:100%;height:44px;border:1.5px solid var(--border);border-radius:12px;padding:0 12px 0 38px;font-family:'Open Sans',sans-serif;font-size:14px;outline:none;background:#fff}
+    .search-box input:focus{border-color:#FF69B4}
+    .table-wrap{background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.06);overflow:hidden}
+    .table-scroll{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;min-width:760px}
+    thead th{text-align:left;font-size:11px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--text-muted);padding:14px 16px;border-bottom:1px solid var(--border);background:#FAFAFB;white-space:nowrap}
+    tbody td{padding:13px 16px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle}
+    tbody tr:last-child td{border-bottom:none}
+    tbody tr:hover{background:#FFF9FA}
+    .u-cell{display:flex;align-items:center;gap:10px}
+    .u-ava{width:34px;height:34px;border-radius:50%;object-fit:cover;flex-shrink:0}
+    .u-ava-ph{width:34px;height:34px;border-radius:50%;background:#FFF0F5;color:#FF69B4;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+    .u-name{font-weight:600;white-space:nowrap}
+    .u-sub{font-size:11px;color:var(--text-muted);white-space:nowrap}
+    .chip{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 10px;border-radius:12px;font-size:10px;font-weight:600}
+    .chip.on{background:#E8F5E9;color:#4CAF50}
+    .chip.off{background:#FFEBEE;color:#F44336}
+    .row-actions{display:flex;gap:8px;white-space:nowrap}
+    .act-btn{height:32px;padding:0 12px;border-radius:16px;border:1.5px solid var(--border);background:#fff;color:var(--text-light);font-family:'Poppins',sans-serif;font-weight:500;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .25s ease}
+    .act-btn.view{border-color:#FF69B4;color:#FF69B4}
+    .act-btn.view:hover{background:#FFF0F5}
+    .act-btn.block{border-color:var(--error);color:var(--error)}
+    .act-btn.block:hover{background:#FFEBEE}
+    .act-btn.unblock{border-color:var(--success);color:var(--success)}
+    .act-btn.unblock:hover{background:#E8F5E9}
+    .pager{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:16px;flex-wrap:wrap}
+    .pg-btn{min-width:36px;height:36px;border-radius:10px;border:1.5px solid var(--border);background:#fff;color:var(--text-light);font-family:'Poppins',sans-serif;font-weight:500;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all .25s ease}
+    .pg-btn:hover:not(:disabled){border-color:#FF69B4;color:#FF69B4}
+    .pg-btn.active{background:#FF69B4;border-color:#FF69B4;color:#fff}
+    .pg-btn:disabled{opacity:.4;cursor:default}
+    .load-more{display:none;margin:16px auto 0;height:44px;padding:0 28px;border-radius:22px;border:none;background:#FF69B4;color:#fff;font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;cursor:pointer}
+    @media(max-width:900px){.pager{display:none}.load-more{display:inline-flex;align-items:center;justify-content:center;gap:8px}}
+    .count-line{font-size:12px;color:var(--text-muted)}
+    .empty-state{padding:50px 20px;text-align:center}
+    .empty-state i{font-size:36px;color:#CCCCCC}
+    .empty-state h3{font-family:'Poppins',sans-serif;font-weight:600;font-size:15px;margin-top:12px}
+    .empty-state p{font-size:13px;color:var(--text-muted);margin-top:4px}
+
+    /* details modal */
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1500;display:none;align-items:center;justify-content:center;padding:24px}
+    .modal-overlay.show{display:flex}
+    .modal-lg{background:#fff;border-radius:16px;max-width:520px;width:100%;max-height:86vh;overflow-y:auto;padding:24px;animation:mIn .25s ease}
+    @keyframes mIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+    .dm-head{display:flex;align-items:center;gap:14px}
+    .dm-ava{width:58px;height:58px;border-radius:50%;object-fit:cover;border:2px solid var(--primary)}
+    .dm-ava-ph{width:58px;height:58px;border-radius:50%;background:#FFF0F5;color:#FF69B4;display:flex;align-items:center;justify-content:center;font-size:22px}
+    .dm-name{font-family:'Poppins',sans-serif;font-weight:600;font-size:17px}
+    .dm-sub{font-size:12px;color:var(--text-muted);margin-top:2px}
+    .dm-close{margin-left:auto;width:34px;height:34px;border-radius:50%;border:none;background:#F5F5F5;color:#666;font-size:13px;cursor:pointer}
+    .dm-wallet{margin-top:16px;background:linear-gradient(135deg,#FF69B4,#FF6B81);border-radius:14px;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px}
+    .dm-wallet b{font-family:'Poppins',sans-serif;font-size:20px}
+    .dm-wallet span{font-size:11px;opacity:.9}
+    .dm-section{margin-top:18px}
+    .dm-section h4{font-family:'Poppins',sans-serif;font-weight:600;font-size:14px;margin-bottom:8px;display:flex;align-items:center;gap:7px}
+    .dm-section h4 i{color:#FF69B4;font-size:12px}
+    .kv{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}
+    .kv div{font-size:12.5px}
+    .kv span{color:var(--text-muted);display:block;font-size:10.5px}
+    .kv b{font-weight:600}
+    .mini-list{border:1px solid var(--border);border-radius:12px;overflow:hidden}
+    .mini-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--border);font-size:12.5px}
+    .mini-row:last-child{border-bottom:none}
+    .mini-row .mr-main{flex:1;min-width:0}
+    .mini-row b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .mini-row span{font-size:10.5px;color:var(--text-muted)}
+    .stat3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+    .stat3 div{background:#FFF9FA;border-radius:12px;padding:10px;text-align:center}
+    .stat3 b{font-family:'Poppins',sans-serif;font-size:18px;display:block;color:#FF69B4}
+    .stat3 span{font-size:10px;color:var(--text-muted)}
+    .dm-empty{font-size:12px;color:var(--text-muted);padding:12px;text-align:center;background:#FAFAFA;border-radius:12px}
+    .sk-line{background:var(--skeleton-bg);position:relative;overflow:hidden;border-radius:6px;height:14px;margin:8px 0}
+    .sk-line::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);animation:shimmer 1.3s infinite}
+
+    .filter-tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-bottom:14px;padding:2px}
+    .filter-tabs::-webkit-scrollbar{display:none}
+    .ftab{flex-shrink:0;height:34px;padding:0 14px;border-radius:17px;border:1.5px solid var(--border);background:#fff;color:var(--text-light);font-family:'Poppins',sans-serif;font-weight:500;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+    .ftab i{font-size:10px}
+    .ftab.active{background:#FF69B4;border-color:#FF69B4;color:#fff}
+    .shot-thumb{width:52px;height:52px;border-radius:10px;object-fit:cover;cursor:zoom-in;border:1px solid var(--border)}
+    .plan-chip{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 10px;border-radius:12px;background:#FFF0F5;color:#FF69B4;font-size:10px;font-weight:600;text-transform:capitalize}
+    .form-modal{background:#fff;border-radius:16px;max-width:420px;width:100%;max-height:86vh;overflow-y:auto;padding:24px;animation:mIn .25s ease}
+    .fm-title{font-family:'Poppins',sans-serif;font-weight:600;font-size:17px}
+    .fm-field{margin-top:14px;text-align:left}
+    .fm-field label{display:block;font-size:12px;font-weight:600;color:var(--text-light);margin-bottom:6px}
+    .fm-field textarea{width:100%;min-height:80px;border:1.5px solid var(--border);border-radius:12px;padding:10px 12px;font-family:'Open Sans',sans-serif;font-size:13px;outline:none;resize:vertical}
+    .fm-field textarea:focus{border-color:#FF69B4}
+    .fm-actions{display:flex;gap:12px;margin-top:20px}
+    .fm-actions button{flex:1;height:44px;border-radius:25px;cursor:pointer;font-family:'Poppins',sans-serif;font-weight:500;font-size:14px}
+    .fm-actions .cancel{background:#fff;border:1.5px solid var(--border);color:var(--text-dark)}
+    .fm-actions .confirm{background:var(--error);border:none;color:#fff}
+    .fm-actions .confirm:disabled{opacity:.6;pointer-events:none}
+    .viewer{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:1700;display:none;align-items:center;justify-content:center;flex-direction:column;padding:24px}
+    .viewer.show{display:flex}
+    .viewer img{max-width:100%;max-height:80vh;object-fit:contain;border-radius:12px}
+    .viewer .viewer-close{margin-top:16px;width:44px;height:44px;border-radius:50%;border:none;background:rgba(255,255,255,.15);color:#fff;font-size:16px;cursor:pointer}
+  </style>
+</head>
+<body>
+  <div id="offlineBanner" role="alert">You are offline</div>
+
+  <!-- sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <a class="sb-logo" href="index.html"><span class="wed">Wed</span><span class="book">book</span></a>
+    <nav class="sb-scroll">
+      <div class="sb-group">Main</div>
+      <a class="sb-link" href="index.html"><i class="fas fa-gauge-high"></i>Dashboard</a>
+
+      <div class="sb-group">Manage</div>
+      <a class="sb-link" href="users.html"><i class="fas fa-users"></i>Users</a>
+      <a class="sb-link" href="artists.html"><i class="fas fa-palette"></i>Artists</a>
+      <a class="sb-link" href="categories.html"><i class="fas fa-tags"></i>Categories</a>
+      <a class="sb-link" href="services.html"><i class="fas fa-briefcase"></i>Services</a>
+      <a class="sb-link" href="bookings.html"><i class="fas fa-calendar-check"></i>Bookings</a>
+      <a class="sb-link" href="reviews.html"><i class="fas fa-star"></i>Reviews</a>
+      <a class="sb-link" href="reports.html"><i class="fas fa-flag"></i>Reports<span class="sb-badge" id="sbReportsBadge">0</span></a>
+
+      <div class="sb-group">Finance</div>
+      <a class="sb-link" href="topups.html"><i class="fas fa-money-bill-wave"></i>Top-ups<span class="sb-badge" id="sbTopupsBadge">0</span></a>
+      <a class="sb-link" href="payments.html"><i class="fas fa-credit-card"></i>Payments<span class="sb-badge" id="sbPaymentsBadge">0</span></a>
+      <a class="sb-link" href="plans.html"><i class="fas fa-crown"></i>Plans</a>
+      <a class="sb-link" href="platform-fee.html"><i class="fas fa-percent"></i>Platform Fee</a>
+      <a class="sb-link" href="topup-settings.html"><i class="fas fa-qrcode"></i>Top-up Settings</a>
+      <a class="sb-link" href="referrals.html"><i class="fas fa-gift"></i>Referrals</a>
+      <a class="sb-link" href="referral-settings.html"><i class="fas fa-share-nodes"></i>Referral Settings</a>
+
+      <div class="sb-group">Content</div>
+      <a class="sb-link" href="banners.html"><i class="fas fa-image"></i>Banners</a>
+      <a class="sb-link" href="pages.html"><i class="fas fa-file-lines"></i>Pages</a>
+      <a class="sb-link" href="faqs.html"><i class="fas fa-circle-question"></i>FAQs</a>
+
+      <div class="sb-group">System</div>
+      <a class="sb-link" href="notifications.html"><i class="fas fa-bell"></i>Notifications</a>
+      <a class="sb-link" href="settings.html"><i class="fas fa-gear"></i>Settings</a>
+      <a class="sb-link" href="change-password.html"><i class="fas fa-key"></i>Change Password</a>
+      <a class="sb-link" href="export.html"><i class="fas fa-file-export"></i>Export Data</a>
+    </nav>
+  </aside>
+  <div class="sb-backdrop" id="sbBackdrop"></div>
+
+  <!-- main -->
+  <div class="main">
+    <header class="topbar">
+      <div class="tb-left">
+        <button type="button" class="hamburger" id="hamburger" aria-label="Menu"><i class="fas fa-bars"></i></button>
+        <span class="tb-title">Payments</span>
+      </div>
+      <div class="tb-right">
+        <div class="tb-admin">
+          <div class="tb-avatar"><i class="fas fa-shield-halved"></i></div>
+          <div>
+            <div class="tb-name">Administrator</div>
+            <div class="tb-role">Wedbook Admin</div>
+          </div>
+        </div>
+        <button type="button" class="logout-btn" id="logoutBtn"><i class="fas fa-right-from-bracket"></i>Logout</button>
+      </div>
+    </header>
+
+    
+    
+    <main class="content">
+      <div class="page-head">
+        <h1>Plan Payments <span class="count-line" id="countLine"></span></h1>
+      </div>
+
+      <div class="filter-tabs" id="tabRow">
+        <button type="button" class="ftab" data-status="pending"><i class="fas fa-hourglass-half"></i>Pending <span id="pendCount">0</span></button>
+        <button type="button" class="ftab active" data-status="all"><i class="fas fa-layer-group"></i>All</button>
+        <button type="button" class="ftab" data-status="approved"><i class="fas fa-circle-check"></i>Approved</button>
+        <button type="button" class="ftab" data-status="rejected"><i class="fas fa-xmark"></i>Rejected</button>
+      </div>
+
+      <div id="skeletonView">
+        <div class="table-wrap"><div class="table-scroll" style="min-width:0">
+          <div style="padding:16px"><div class="sk-line"></div><div class="sk-line"></div><div class="sk-line"></div><div class="sk-line"></div><div class="sk-line"></div></div>
+        </div></div>
+      </div>
+
+      <div id="tableWrap" hidden>
+        <div class="table-wrap"><div class="table-scroll">
+          <table>
+            <thead><tr><th>Artist</th><th>Plan</th><th>Wallet Used</th><th>Paid</th><th>Screenshot</th><th>Requested</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div></div>
+      </div>
+
+      <div id="emptyState" class="table-wrap empty-state" hidden>
+        <i class="fas fa-credit-card"></i>
+        <h3 id="emptyTitle">No payments</h3>
+        <p id="emptyMsg">Artist plan payment requests will appear here.</p>
+      </div>
+    </main>
+  </div>
+
+
+  <!-- reject modal -->
+  <div class="modal-overlay" id="rejModal">
+    <div class="form-modal" style="max-width:380px">
+      <h3 class="fm-title">Reject Payment</h3>
+      <div class="fm-field">
+        <label for="rejReason">Reason (shown to the artist)</label>
+        <textarea id="rejReason" maxlength="200" placeholder="e.g. Payment screenshot could not be verified"></textarea>
+      </div>
+      <div class="fm-actions">
+        <button type="button" class="cancel" id="rejNoBtn">Cancel</button>
+        <button type="button" class="confirm" id="rejYesBtn">Reject</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="viewer" id="shotViewer">
+    <img id="shotBig" src="" alt="Payment screenshot"/>
+    <button type="button" class="viewer-close" id="shotClose" aria-label="Close"><i class="fas fa-xmark"></i></button>
+  </div>
+
+  <!-- logout modal -->
+  <div class="modal-overlay" id="logoutModal">
+    <div class="modal">
+      <i class="fas fa-circle-exclamation q-icon"></i>
+      <h3>Logout from admin panel?</h3>
+      <p>You will need to sign in again with your admin email and password.</p>
+      <div class="modal-actions">
+        <button type="button" class="cancel" id="logoutCancelBtn">Cancel</button>
+        <button type="button" class="confirm" id="logoutConfirmBtn">Logout</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" aria-live="polite"></div>
+
+  
+<script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVdJhnLb7N_8UknVR_KHHqfqbCnZBr2a8",
+      authDomain: "wedbook-6b423.firebaseapp.com",
+      projectId: "wedbook-6b423",
+      storageBucket: "wedbook-6b423.firebasestorage.app",
+      messagingSenderId: "538489432314",
+      appId: "1:538489432314:web:7aa9fee5b60ee267704143"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db   = firebase.firestore();
+    const auth = firebase.auth();
+
+    const ADMIN_UID = 'ReLlRdgtctQ4eZCh27F6Qn1Wnuc2';
+    const DEFAULT_DURATIONS = { basic: 28, standard: 84, premium: 365, free: 14 };
+    let currentUser = null;
+    let payments = [];
+    let durations = null;
+    let activeTab = 'all';
+    let rejectId = null;
+    let acting = false;
+
+    const $ = function (id) { return document.getElementById(id); };
+    function esc(s) {
+      return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function fmt(n) { return Number(n || 0).toLocaleString('en-IN'); }
+    function fmtTs(ts) {
+      if (ts && ts.seconds) { return new Date(ts.seconds * 1000).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
+      return '--';
+    }
+
+    const toastContainer = $('toastContainer');
+    const TOAST_ICONS = { success:'fas fa-circle-check', error:'fas fa-circle-xmark', warning:'fas fa-triangle-exclamation', info:'fas fa-circle-info' };
+    function showToast(message, type) {
+      type = TOAST_ICONS[type] ? type : 'info';
+      const t = document.createElement('div');
+      t.className = 'toast ' + type;
+      t.setAttribute('role', 'status');
+      const ic = document.createElement('i'); ic.className = TOAST_ICONS[type];
+      const tx = document.createElement('span'); tx.textContent = message;
+      t.appendChild(ic); t.appendChild(tx); toastContainer.appendChild(t);
+      setTimeout(function () { t.classList.add('hide'); setTimeout(function () { t.remove(); }, 300); }, 3000);
+    }
+
+    const offlineBanner = $('offlineBanner');
+    let bannerTimer = null;
+    function setNetBanner(online) {
+      clearTimeout(bannerTimer);
+      if (online) {
+        offlineBanner.textContent = 'Back online!';
+        offlineBanner.classList.add('online'); offlineBanner.classList.add('show');
+        bannerTimer = setTimeout(function () { offlineBanner.classList.remove('show'); offlineBanner.classList.remove('online'); }, 2500);
+      } else {
+        offlineBanner.textContent = 'You are offline';
+        offlineBanner.classList.remove('online'); offlineBanner.classList.add('show');
+      }
+    }
+    window.addEventListener('offline', function () { setNetBanner(false); });
+    window.addEventListener('online', function () { setNetBanner(true); });
+    if (!navigator.onLine) { setNetBanner(false); }
+
+    function adminLogout() {
+      auth.signOut().then(function () {
+        try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
+        window.location.replace('login.html');
+      });
+    }
+    auth.onAuthStateChanged(function (user) {
+      if (!user) { window.location.replace('login.html'); return; }
+      if (user.uid !== ADMIN_UID) { showToast('Not authorized.', 'error'); adminLogout(); return; }
+      if (currentUser) { return; }
+      currentUser = user;
+      loadPayments();
+    });
+
+    const sidebar = $('sidebar');
+    $('hamburger').addEventListener('click', function () {
+      sidebar.classList.toggle('open');
+      $('sbBackdrop').classList.toggle('show', sidebar.classList.contains('open'));
+    });
+    $('sbBackdrop').addEventListener('click', function () {
+      sidebar.classList.remove('open');
+      $('sbBackdrop').classList.remove('show');
+    });
+    const logoutModal = $('logoutModal');
+    $('logoutBtn').addEventListener('click', function () { logoutModal.classList.add('show'); });
+    $('logoutCancelBtn').addEventListener('click', function () { logoutModal.classList.remove('show'); });
+    logoutModal.addEventListener('click', function (e) {
+      if (e.target === logoutModal) { logoutModal.classList.remove('show'); }
+    });
+    $('logoutConfirmBtn').addEventListener('click', adminLogout);
+
+    async function loadPayments() {
+      try {
+        const [pSnap, sSnap] = await Promise.all([
+          db.collection('planPayments').limit(1000).get(),
+          db.collection('settings').doc('plans').get()
+        ]);
+        durations = sSnap.exists ? sSnap.data() : {};
+        payments = pSnap.docs.map(function (d) {
+          const data = d.data();
+          data.id = d.id;
+          return data;
+        });
+        payments.sort(function (a, b) {
+          const ta = a.createdAt && a.createdAt.seconds ? a.createdAt.seconds : 0;
+          const tb = b.createdAt && b.createdAt.seconds ? b.createdAt.seconds : 0;
+          return tb - ta;
+        });
+        render();
+      } catch (err) {
+        showToast((err && err.message) ? err.message : 'Could not load payments.', 'error');
+        $('skeletonView').hidden = true;
+        $('emptyState').hidden = false;
+      }
+    }
+
+    function durationOf(planType) {
+      if (durations && durations[planType] && durations[planType].duration) { return durations[planType].duration; }
+      return DEFAULT_DURATIONS[planType] || 28;
+    }
+
+    $('tabRow').addEventListener('click', function (e) {
+      const t = e.target.closest('.ftab');
+      if (!t) { return; }
+      activeTab = t.getAttribute('data-status');
+      $('tabRow').querySelectorAll('.ftab').forEach(function (x) { x.classList.remove('active'); });
+      t.classList.add('active');
+      render();
+    });
+
+    function render() {
+      $('skeletonView').hidden = true;
+      const pending = payments.filter(function (p) { return p.status === 'pending'; });
+      $('pendCount').textContent = '(' + pending.length + ')';
+      $('countLine').textContent = '(' + payments.length + ' total)';
+      $('sbPaymentsBadge').textContent = pending.length > 99 ? '99+' : String(pending.length);
+      $('sbPaymentsBadge').classList.toggle('show', pending.length > 0);
+
+      const list = activeTab === 'all' ? payments : payments.filter(function (p) { return p.status === activeTab; });
+      if (!list.length) {
+        $('tableWrap').hidden = true;
+        $('emptyTitle').textContent = activeTab === 'pending' ? 'No pending payments' : 'No payments';
+        $('emptyMsg').textContent = activeTab === 'pending' ? 'All caught up. New plan payment requests will appear here.' : 'Artist plan payment requests will appear here.';
+        $('emptyState').hidden = false;
+        return;
+      }
+      $('emptyState').hidden = true;
+      $('tableWrap').hidden = false;
+      $('tbody').innerHTML = list.map(function (p) {
+        return '<tr>' +
+          '<td><div class="u-name">' + esc(p.artistName || 'Artist') + '</div><div class="u-sub">' + esc(p.artistEmail || '') + '</div></td>' +
+          '<td><span class="plan-chip"><i class="fas fa-crown"></i>' + esc(p.planType || '') + '</span><div class="u-sub">&#8377;' + fmt(p.planPrice) + ' \u00B7 ' + durationOf(p.planType) + 'd</div></td>' +
+          '<td>&#8377;' + fmt(p.walletAmountUsed) + '</td>' +
+          '<td><b>&#8377;' + fmt(p.amountPaid) + '</b></td>' +
+          '<td>' + (p.screenshotUrl ? '<img class="shot-thumb" src="' + esc(p.screenshotUrl) + '" alt="" data-shot="' + esc(p.screenshotUrl) + '"/>' : '--') + '</td>' +
+          '<td>' + fmtTs(p.createdAt) + '</td>' +
+          '<td><span class="chip ' + (p.status === 'approved' ? 'on' : 'off') + '">' + esc(p.status) + '</span></td>' +
+          '<td><div class="row-actions">' +
+          (p.status === 'pending'
+            ? '<button type="button" class="act-btn unblock" data-approve="' + esc(p.id) + '"><i class="fas fa-check"></i>Approve</button>' +
+              '<button type="button" class="act-btn block" data-reject="' + esc(p.id) + '"><i class="fas fa-xmark"></i>Reject</button>'
+            : '<span style="font-size:11px;color:var(--text-muted)">processed</span>') +
+          '</div></td></tr>';
+      }).join('');
+    }
+
+    $('tbody').addEventListener('click', function (e) {
+      const shot = e.target.closest('[data-shot]');
+      if (shot) {
+        $('shotBig').src = shot.getAttribute('data-shot');
+        $('shotViewer').classList.add('show');
+        return;
+      }
+      const ap = e.target.closest('[data-approve]');
+      if (ap) { approvePayment(ap.getAttribute('data-approve')); return; }
+      const rj = e.target.closest('[data-reject]');
+      if (rj) { rejectId = rj.getAttribute('data-reject'); $('rejModal').classList.add('show'); }
+    });
+
+    $('shotClose').addEventListener('click', function () { $('shotViewer').classList.remove('show'); });
+    $('shotViewer').addEventListener('click', function (e) {
+      if (e.target === $('shotViewer')) { $('shotViewer').classList.remove('show'); }
+    });
+
+    /* ---------------- APPROVE (Flow 3 admin): full chain in ONE transaction ---------------- */
+    async function approvePayment(id) {
+      if (acting) { return; }
+      acting = true;
+      showToast('Approving payment...', 'info');
+      try {
+        const payRef = db.collection('planPayments').doc(id);
+
+        await db.runTransaction(async function (tx) {
+          const pSnap = await tx.get(payRef);
+          if (!pSnap.exists) { throw new Error('Payment not found.'); }
+          const p = pSnap.data();
+          if (p.status !== 'pending') { throw new Error('Payment already processed.'); }
+
+          const duration = durationOf(p.planType);
+          const start = Date.now();
+          const end = start + duration * 86400000;
+          const used = Number(p.walletAmountUsed || 0);
+
+          /* artist: deduct wallet + activate plan (single atomic update) */
+          const aRef = db.collection('artists').doc(p.artistId);
+          const aSnap = await tx.get(aRef);
+          let newBalance = null;
+          const artistUpdate = {
+            hasPlan: true,
+            planType: p.planType,
+            planStartDate: firebase.firestore.Timestamp.fromMillis(start),
+            planEndDate: firebase.firestore.Timestamp.fromMillis(end),
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          };
+          if (aSnap.exists && used > 0) {
+            newBalance = Number(aSnap.data().walletBalance || 0) - used;
+            artistUpdate.walletBalance = newBalance;
+          }
+          tx.update(aRef, artistUpdate);
+
+          /* paired wallet transaction (debit, plan_purchase) */
+          if (used > 0) {
+            tx.set(db.collection('walletTransactions').doc(), {
+              ownerId: p.artistId,
+              ownerType: 'artist',
+              type: 'debit',
+              amount: used,
+              category: 'plan_purchase',
+              description: 'Wallet used toward ' + p.planType + ' plan',
+              referenceId: id,
+              balanceAfter: newBalance,
+              createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+          }
+
+          /* mark payment processed */
+          tx.update(payRef, {
+            status: 'approved',
+            processedAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+        });
+
+        const p = payments.filter(function (x) { return x.id === id; })[0] || {};
+
+        /* Referral reward (user referred artist) is settled SERVER-SIDE (P3):
+           the plan is now active, so tell the backend to validate + pay the
+           pending artist referral idempotently. No client-side wallet write. */
+        try {
+          const token = await currentUser.getIdToken();
+          await fetch('/.netlify/functions/wallet', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+            body: JSON.stringify({ op: 'complete_plan_referral', artistId: p.artistId })
+          });
+        } catch (e) {}
+
+        /* notify artist */
+        db.collection('notifications').add({
+          recipientId: p.artistId,
+          recipientType: 'artist',
+          title: 'Plan Activated',
+          message: 'Your ' + p.planType + ' plan payment was approved. The plan is now active for ' + durationOf(p.planType) + ' days.',
+          type: 'plan',
+          referenceId: id,
+          isRead: false,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        }).catch(function () {});
+
+        showToast('Payment approved, plan activated', 'success');
+        await loadPayments();
+      } catch (err) {
+        showToast((err && err.message) ? err.message : 'Could not approve.', 'error');
+      } finally { acting = false; }
+    }
+
+    /* ---------------- REJECT with reason ---------------- */
+    const rejModal = $('rejModal');
+    $('rejNoBtn').addEventListener('click', function () { rejModal.classList.remove('show'); rejectId = null; });
+    rejModal.addEventListener('click', function (e) {
+      if (e.target === rejModal) { rejModal.classList.remove('show'); rejectId = null; }
+    });
+    $('rejYesBtn').addEventListener('click', async function () {
+      if (!rejectId || acting) { return; }
+      acting = true;
+      const btn = $('rejYesBtn');
+      btn.disabled = true;
+      btn.textContent = 'Rejecting...';
+      const reason = $('rejReason').value.trim();
+      try {
+        const p = payments.filter(function (x) { return x.id === rejectId; })[0] || {};
+        await db.collection('planPayments').doc(rejectId).update({
+          status: 'rejected',
+          rejectionReason: reason || null,
+          processedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        db.collection('notifications').add({
+          recipientId: p.artistId,
+          recipientType: 'artist',
+          title: 'Plan Payment Rejected',
+          message: 'Your ' + p.planType + ' plan payment was rejected.' + (reason ? (' Reason: ' + reason) : '') + ' You can submit it again.',
+          type: 'plan',
+          referenceId: rejectId,
+          isRead: false,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        }).catch(function () {});
+        rejModal.classList.remove('show');
+        showToast('Payment rejected', 'info');
+        await loadPayments();
+      } catch (err) {
+        showToast('Could not reject. Try again.', 'error');
+      } finally {
+        acting = false;
+        btn.disabled = false;
+        btn.textContent = 'Reject';
+        rejectId = null;
+        $('rejReason').value = '';
+      }
+    });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/service-worker.js');
+    }
+  </script>
+</body>
+</html>

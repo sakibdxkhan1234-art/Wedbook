@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="description" content="Wedbook - Your Dream Wedding, Perfectly Planned. Book trusted wedding artists and services."/>
+  <title>Wedbook - Wedding Service Booking</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="/manifest.json"/>
+  <meta name="theme-color" content="#FF69B4"/>
+  <link rel="apple-touch-icon" href="/icons/icon-192.png"/>
+
+  <!-- Font Awesome 6.5 Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+  <!-- Google Fonts: Poppins + Open Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet"/>
+
+  <!-- Firebase compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+  <style>
+    /* ---------- design tokens ---------- */
+    :root{
+      --primary:#FFB6C1;
+      --secondary:#FF69B4;
+      --accent:#FF6B81;
+      --bg:#FFFFFF;
+      --card-bg:#FFFFFF;
+      --page-bg:#FFF5F7;
+      --text-dark:#333333;
+      --text-light:#666666;
+      --text-muted:#999999;
+      --success:#4CAF50;
+      --error:#F44336;
+      --warning:#FF9800;
+      --info:#2196F3;
+      --border:#F0F0F0;
+      --skeleton-bg:#F0F0F0;
+      --skeleton-shine:#E0E0E0;
+    }
+
+    *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    html{height:100%}
+
+    body{
+      min-height:100vh;
+      min-height:100dvh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:24px 20px;
+      background:var(--page-bg);
+      color:var(--text-dark);
+      font-family:'Open Sans',sans-serif;
+    }
+
+    /* ---------- offline / online banner ---------- */
+    #offlineBanner{
+      position:fixed;
+      top:0;left:0;right:0;
+      z-index:999;
+      background:var(--error);
+      color:#FFFFFF;
+      font-size:13px;
+      font-weight:600;
+      text-align:center;
+      padding:10px 16px;
+      transform:translateY(-110%);
+      transition:transform .3s ease;
+    }
+    #offlineBanner.show{transform:translateY(0)}
+    #offlineBanner.online{background:var(--success)}
+
+    /* ---------- role-selection card ---------- */
+    .card{
+      width:100%;
+      max-width:420px;
+      background:var(--card-bg);
+      border-radius:20px;
+      box-shadow:0 4px 20px rgba(0,0,0,0.08);
+      padding:40px 32px;
+      text-align:center;
+      animation:cardIn .5s ease;
+    }
+    @keyframes cardIn{
+      from{opacity:0;transform:translateY(18px)}
+      to{opacity:1;transform:translateY(0)}
+    }
+    @media(max-width:380px){
+      .card{padding:32px 22px}
+    }
+
+    .logo{
+      font-family:'Poppins',sans-serif;
+      font-weight:700;
+      font-size:32px;
+      line-height:1.2;
+      letter-spacing:.5px;
+    }
+    .logo .wed{color:#FF69B4}
+    .logo .book{color:#FF69B4}
+
+    .tagline{
+      font-size:14px;
+      color:var(--text-light);
+      margin-top:8px;
+    }
+    .subtitle{
+      font-size:13px;
+      color:var(--text-muted);
+      margin-top:4px;
+      margin-bottom:32px;
+    }
+
+    /* ---------- role buttons ---------- */
+    .btn{
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap:10px;
+      width:100%;
+      height:52px;
+      border-radius:25px;
+      font-family:'Poppins',sans-serif;
+      font-weight:600;
+      font-size:16px;
+      text-decoration:none;
+      cursor:pointer;
+      transition:all .3s ease;
+    }
+    .btn i{font-size:17px}
+    .btn:active{transform:scale(.98)}
+    .btn:focus-visible{outline:3px solid rgba(255,105,180,.35);outline-offset:2px}
+
+    .btn-customer{
+      background:#FF69B4;
+      color:#FFFFFF;
+      box-shadow:0 6px 16px rgba(255,105,180,.3);
+    }
+    .btn-customer:hover{filter:brightness(.96)}
+
+    .btn-artist{
+      margin-top:16px;
+      background:#FFFFFF;
+      color:#333333;
+      border:2px solid #FF69B4;
+    }
+    .btn-artist:hover{background:#FFF0F5}
+
+    /* ---------- divider + admin link ---------- */
+    .divider{height:1px;background:var(--border);margin:24px 0}
+    .admin-link{
+      font-size:12px;
+      color:var(--text-muted);
+      text-decoration:none;
+      transition:color .3s ease;
+    }
+    .admin-link:hover,.admin-link:focus-visible{color:#FF69B4}
+
+    /* ---------- toast system ---------- */
+    #toastContainer{
+      position:fixed;
+      bottom:24px;
+      left:50%;
+      transform:translateX(-50%);
+      z-index:1000;
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+      width:min(92vw,360px);
+      pointer-events:none;
+    }
+    .toast{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      padding:12px 16px;
+      border-radius:12px;
+      color:#FFFFFF;
+      font-size:13px;
+      font-weight:600;
+      box-shadow:0 4px 14px rgba(0,0,0,.15);
+      animation:toastIn .3s ease;
+    }
+    .toast.success{background:var(--success)}
+    .toast.error{background:var(--error)}
+    .toast.warning{background:var(--warning)}
+    .toast.info{background:var(--info)}
+    .toast.hide{opacity:0;transform:translateY(8px);transition:all .3s ease}
+    @keyframes toastIn{
+      from{opacity:0;transform:translateY(10px)}
+      to{opacity:1;transform:translateY(0)}
+    }
+
+    /* ---------- skeleton shimmer (global component) ---------- */
+    .skeleton{
+      background:var(--skeleton-bg);
+      position:relative;
+      overflow:hidden;
+      border-radius:8px;
+    }
+    .skeleton::after{
+      content:"";
+      position:absolute;
+      top:0;left:0;right:0;bottom:0;
+      transform:translateX(-100%);
+      background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);
+      animation:shimmer 1.3s infinite;
+    }
+    @keyframes shimmer{100%{transform:translateX(100%)}}
+  </style>
+</head>
+<body>
+  <!-- Offline / online banner -->
+  <div id="offlineBanner" role="alert">You are offline</div>
+
+  <!-- Role selection -->
+  <main class="card">
+    <h1 class="logo"><span class="wed">Wed</span><span class="book">book</span></h1>
+    <p class="tagline">Your Dream Wedding, Perfectly Planned</p>
+    <p class="subtitle">Choose how you want to continue</p>
+
+    <a href="user/login.html" class="btn btn-customer">
+      <i class="fas fa-user"></i>
+      <span>I'm a Customer</span>
+    </a>
+
+    <a href="artist/login.html" class="btn btn-artist">
+      <i class="fas fa-palette"></i>
+      <span>I'm an Artist</span>
+    </a>
+
+    <div class="divider"></div>
+
+    <a href="admin/login.html" class="admin-link">Admin Panel</a>
+  </main>
+
+  <!-- Toast container -->
+  <div id="toastContainer" aria-live="polite"></div>
+
+  <noscript>
+    <div style="position:fixed;top:0;left:0;right:0;background:#F44336;color:#FFFFFF;font-family:sans-serif;font-size:13px;text-align:center;padding:10px 16px;">
+      Wedbook needs JavaScript enabled to work properly.
+    </div>
+  </noscript>
+
+  <script>
+    /* ---------------- Firebase ---------------- */
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVdJhnLb7N_8UknVR_KHHqfqbCnZBr2a8",
+      authDomain: "wedbook-6b423.firebaseapp.com",
+      projectId: "wedbook-6b423",
+      storageBucket: "wedbook-6b423.firebasestorage.app",
+      messagingSenderId: "538489432314",
+      appId: "1:538489432314:web:7aa9fee5b60ee267704143"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db   = firebase.firestore();
+    const auth = firebase.auth();
+
+    /* ---------------- Toast system ---------------- */
+    const toastContainer = document.getElementById('toastContainer');
+    const TOAST_ICONS = {
+      success: 'fas fa-circle-check',
+      error:   'fas fa-circle-xmark',
+      warning: 'fas fa-triangle-exclamation',
+      info:    'fas fa-circle-info'
+    };
+
+    function showToast(message, type) {
+      type = TOAST_ICONS[type] ? type : 'info';
+      const toast = document.createElement('div');
+      toast.className = 'toast ' + type;
+      toast.setAttribute('role', 'status');
+
+      const icon = document.createElement('i');
+      icon.className = TOAST_ICONS[type];
+
+      const text = document.createElement('span');
+      text.textContent = message;
+
+      toast.appendChild(icon);
+      toast.appendChild(text);
+      toastContainer.appendChild(toast);
+
+      setTimeout(function () {
+        toast.classList.add('hide');
+        setTimeout(function () { toast.remove(); }, 300);
+      }, 3000);
+    }
+
+    /* ---------------- Offline / Online detection ---------------- */
+    const offlineBanner = document.getElementById('offlineBanner');
+    let bannerTimer = null;
+
+    function setNetBanner(online) {
+      clearTimeout(bannerTimer);
+      if (online) {
+        offlineBanner.textContent = 'Back online!';
+        offlineBanner.classList.add('online');
+        offlineBanner.classList.add('show');
+        bannerTimer = setTimeout(function () {
+          offlineBanner.classList.remove('show');
+          offlineBanner.classList.remove('online');
+        }, 2500);
+      } else {
+        offlineBanner.textContent = 'You are offline';
+        offlineBanner.classList.remove('online');
+        offlineBanner.classList.add('show');
+      }
+    }
+
+    window.addEventListener('offline', function () { setNetBanner(false); });
+    window.addEventListener('online',  function () { setNetBanner(true); });
+    if (!navigator.onLine) { setNetBanner(false); }
+
+    /* ---------------- PWA service worker ---------------- */
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/service-worker.js');
+    }
+  </script>
+</body>
+</html>

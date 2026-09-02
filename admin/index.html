@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="description" content="Wedbook admin dashboard."/>
+  <title>Dashboard - Wedbook Admin</title>
+
+  <link rel="manifest" href="/manifest.json"/>
+  <meta name="theme-color" content="#FF69B4"/>
+  <link rel="apple-touch-icon" href="/icons/icon-192.png"/>
+
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet"/>
+
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root{
+      --primary:#FFB6C1;--secondary:#FF69B4;--accent:#FF6B81;--bg:#FFFFFF;
+      --card-bg:#FFFFFF;--page-bg:#FFF5F7;--text-dark:#333333;--text-light:#666666;
+      --text-muted:#999999;--success:#4CAF50;--error:#F44336;--warning:#FF9800;
+      --info:#2196F3;--border:#F0F0F0;--skeleton-bg:#F0F0F0;--skeleton-shine:#E0E0E0;
+      --sidebar-w:250px;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    [hidden]{display:none !important}
+    body{min-height:100vh;background:var(--page-bg);color:var(--text-dark);font-family:'Open Sans',sans-serif}
+
+    #offlineBanner{position:fixed;top:0;left:0;right:0;z-index:999;background:var(--error);color:#fff;font-size:13px;font-weight:600;text-align:center;padding:10px 16px;transform:translateY(-110%);transition:transform .3s ease}
+    #offlineBanner.show{transform:translateY(0)}
+    #offlineBanner.online{background:var(--success)}
+
+    /* ---------- sidebar ---------- */
+    .sidebar{position:fixed;top:0;left:0;bottom:0;width:var(--sidebar-w);background:#fff;border-right:1px solid var(--border);z-index:200;display:flex;flex-direction:column;transition:transform .3s ease}
+    .sb-logo{height:64px;display:flex;align-items:center;padding:0 20px;border-bottom:1px solid var(--border);text-decoration:none;font-family:'Poppins',sans-serif;font-weight:700;font-size:20px}
+    .sb-logo .wed{color:#FF69B4}
+    .sb-logo .book{color:#FF69B4}
+    .sb-scroll{flex:1;overflow-y:auto;padding:12px 12px 24px}
+    .sb-scroll::-webkit-scrollbar{width:4px}
+    .sb-scroll::-webkit-scrollbar-thumb{background:#F0F0F0;border-radius:2px}
+    .sb-group{font-size:10px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--text-muted);margin:16px 8px 6px}
+    .sb-link{display:flex;align-items:center;gap:12px;height:40px;padding:0 12px;border-radius:10px;text-decoration:none;color:var(--text-light);font-size:13.5px;transition:all .25s ease;margin-bottom:2px}
+    .sb-link i{width:18px;text-align:center;font-size:14px;color:var(--text-muted);transition:color .25s ease}
+    .sb-link:hover{background:#FFF5F7;color:var(--text-dark)}
+    .sb-link:hover i{color:#FF69B4}
+    .sb-link.active{background:#FF69B4;color:#fff}
+    .sb-link.active i{color:#fff}
+    .sb-link .sb-badge{margin-left:auto;background:var(--error);color:#fff;font-size:9px;font-weight:600;min-width:16px;height:16px;border-radius:8px;display:none;align-items:center;justify-content:center;padding:0 4px}
+    .sb-link .sb-badge.show{display:inline-flex}
+    .sb-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:199;display:none}
+    .sb-backdrop.show{display:block}
+
+    /* ---------- main ---------- */
+    .main{margin-left:var(--sidebar-w);min-height:100vh;display:flex;flex-direction:column}
+    .topbar{height:64px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:150}
+    .tb-left{display:flex;align-items:center;gap:14px}
+    .hamburger{display:none;width:40px;height:40px;border:none;background:#FFF0F5;color:#FF69B4;border-radius:10px;font-size:15px;cursor:pointer}
+    .tb-title{font-family:'Poppins',sans-serif;font-weight:600;font-size:17px}
+    .tb-right{display:flex;align-items:center;gap:12px}
+    .tb-admin{display:flex;align-items:center;gap:10px}
+    .tb-avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#FF69B4,#FF6B81);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px}
+    .tb-name{font-size:13px;font-weight:600}
+    .tb-role{font-size:10px;color:var(--text-muted)}
+    .logout-btn{height:38px;padding:0 16px;border-radius:19px;border:1.5px solid var(--border);background:#fff;color:var(--text-light);font-family:'Poppins',sans-serif;font-weight:500;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;transition:all .3s ease}
+    .logout-btn:hover{border-color:var(--error);color:var(--error)}
+
+    .content{flex:1;padding:24px;max-width:1200px;width:100%;margin:0 auto}
+    .page-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:20px}
+    .page-head h1{font-family:'Poppins',sans-serif;font-weight:600;font-size:22px}
+    .updated-line{font-size:12px;color:var(--text-muted);display:flex;align-items:center;gap:8px}
+    .refresh-btn{height:38px;padding:0 16px;border-radius:19px;border:none;background:#FF69B4;color:#fff;font-family:'Poppins',sans-serif;font-weight:500;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;transition:all .3s ease}
+    .refresh-btn:hover{filter:brightness(.96)}
+
+    .skeleton{background:var(--skeleton-bg);position:relative;overflow:hidden;border-radius:8px}
+    .skeleton::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);animation:shimmer 1.3s infinite}
+    @keyframes shimmer{100%{transform:translateX(100%)}}
+
+    /* stat cards */
+    .stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+    @media(max-width:1000px){.stat-grid{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:520px){.stat-grid{grid-template-columns:1fr 1fr;gap:10px}}
+    .stat{background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.06);padding:18px}
+    .stat .st-top{display:flex;align-items:center;justify-content:space-between}
+    .stat .st-ico{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:16px}
+    .st-ico.c1{background:#FFF0F5;color:#FF69B4}
+    .st-ico.c2{background:#E3F2FD;color:#2196F3}
+    .st-ico.c3{background:#FFF3E0;color:#FF9800}
+    .st-ico.c4{background:#E8F5E9;color:#4CAF50}
+    .stat .st-trend{font-size:10px;font-weight:600;color:var(--success);background:#E8F5E9;border-radius:8px;padding:3px 8px}
+    .stat b{font-family:'Poppins',sans-serif;font-weight:700;font-size:26px;display:block;margin-top:12px}
+    .stat span.st-label{font-size:12px;color:var(--text-muted)}
+
+    .sec-title{font-family:'Poppins',sans-serif;font-weight:600;font-size:16px;margin:26px 0 14px}
+    .alert-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+    @media(max-width:900px){.alert-grid{grid-template-columns:1fr}}
+    .alert-card{background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.06);padding:16px;display:flex;align-items:center;gap:14px;text-decoration:none;color:var(--text-dark);transition:transform .3s ease}
+    .alert-card:hover{transform:translateY(-2px)}
+    .alert-ico{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+    .alert-ico.warn{background:#FFF3E0;color:#FF9800}
+    .alert-ico.info{background:#E3F2FD;color:#2196F3}
+    .alert-ico.pink{background:#FFF0F5;color:#FF69B4}
+    .alert-info{flex:1}
+    .alert-info b{font-family:'Poppins',sans-serif;font-size:19px;display:block}
+    .alert-info span{font-size:12px;color:var(--text-muted)}
+    .alert-go{color:#CCCCCC;font-size:13px}
+
+    /* modal */
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1500;display:none;align-items:center;justify-content:center;padding:24px}
+    .modal-overlay.show{display:flex}
+    .modal{background:#fff;border-radius:16px;max-width:340px;width:100%;padding:24px 20px;text-align:center;animation:mIn .25s ease}
+    @keyframes mIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+    .modal i.q-icon{font-size:30px;color:var(--error)}
+    .modal h3{font-family:'Poppins',sans-serif;font-weight:600;font-size:17px;margin-top:10px}
+    .modal p{font-size:13px;color:var(--text-light);margin-top:6px;line-height:1.5}
+    .modal-actions{display:flex;gap:12px;margin-top:18px}
+    .modal-actions button{flex:1;height:44px;border-radius:25px;cursor:pointer;font-family:'Poppins',sans-serif;font-weight:500;font-size:14px}
+    .modal-actions .cancel{background:#fff;border:1.5px solid var(--border);color:var(--text-dark)}
+    .modal-actions .confirm{background:var(--error);border:none;color:#fff}
+
+    #toastContainer{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:1800;display:flex;flex-direction:column;gap:8px;width:min(92vw,360px);pointer-events:none}
+    .toast{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:12px;color:#fff;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.15);animation:toastIn .3s ease}
+    .toast.success{background:var(--success)}
+    .toast.error{background:var(--error)}
+    .toast.warning{background:var(--warning)}
+    .toast.info{background:var(--info)}
+    .toast.hide{opacity:0;transform:translateY(8px);transition:all .3s ease}
+    @keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+    @media(max-width:900px){
+      .sidebar{transform:translateX(-100%)}
+      .sidebar.open{transform:translateX(0)}
+      .main{margin-left:0}
+      .hamburger{display:inline-flex;align-items:center;justify-content:center}
+    }
+  </style>
+</head>
+<body>
+  <div id="offlineBanner" role="alert">You are offline</div>
+
+  <!-- sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <a class="sb-logo" href="index.html"><span class="wed">Wed</span><span class="book">book</span></a>
+    <nav class="sb-scroll">
+      <div class="sb-group">Main</div>
+      <a class="sb-link active" href="index.html"><i class="fas fa-gauge-high"></i>Dashboard</a>
+
+      <div class="sb-group">Manage</div>
+      <a class="sb-link" href="users.html"><i class="fas fa-users"></i>Users</a>
+      <a class="sb-link" href="artists.html"><i class="fas fa-palette"></i>Artists</a>
+      <a class="sb-link" href="categories.html"><i class="fas fa-tags"></i>Categories</a>
+      <a class="sb-link" href="services.html"><i class="fas fa-briefcase"></i>Services</a>
+      <a class="sb-link" href="bookings.html"><i class="fas fa-calendar-check"></i>Bookings</a>
+      <a class="sb-link" href="reviews.html"><i class="fas fa-star"></i>Reviews</a>
+      <a class="sb-link" href="reports.html"><i class="fas fa-flag"></i>Reports<span class="sb-badge" id="sbReportsBadge">0</span></a>
+
+      <div class="sb-group">Finance</div>
+      <a class="sb-link" href="topups.html"><i class="fas fa-money-bill-wave"></i>Top-ups<span class="sb-badge" id="sbTopupsBadge">0</span></a>
+      <a class="sb-link" href="payments.html"><i class="fas fa-credit-card"></i>Payments<span class="sb-badge" id="sbPaymentsBadge">0</span></a>
+      <a class="sb-link" href="plans.html"><i class="fas fa-crown"></i>Plans</a>
+      <a class="sb-link" href="platform-fee.html"><i class="fas fa-percent"></i>Platform Fee</a>
+      <a class="sb-link" href="topup-settings.html"><i class="fas fa-qrcode"></i>Top-up Settings</a>
+      <a class="sb-link" href="referrals.html"><i class="fas fa-gift"></i>Referrals</a>
+      <a class="sb-link" href="referral-settings.html"><i class="fas fa-share-nodes"></i>Referral Settings</a>
+
+      <div class="sb-group">Content</div>
+      <a class="sb-link" href="banners.html"><i class="fas fa-image"></i>Banners</a>
+      <a class="sb-link" href="pages.html"><i class="fas fa-file-lines"></i>Pages</a>
+      <a class="sb-link" href="faqs.html"><i class="fas fa-circle-question"></i>FAQs</a>
+
+      <div class="sb-group">System</div>
+      <a class="sb-link" href="notifications.html"><i class="fas fa-bell"></i>Notifications</a>
+      <a class="sb-link" href="settings.html"><i class="fas fa-gear"></i>Settings</a>
+      <a class="sb-link" href="change-password.html"><i class="fas fa-key"></i>Change Password</a>
+      <a class="sb-link" href="export.html"><i class="fas fa-file-export"></i>Export Data</a>
+    </nav>
+  </aside>
+  <div class="sb-backdrop" id="sbBackdrop"></div>
+
+  <!-- main -->
+  <div class="main">
+    <header class="topbar">
+      <div class="tb-left">
+        <button type="button" class="hamburger" id="hamburger" aria-label="Menu"><i class="fas fa-bars"></i></button>
+        <span class="tb-title">Dashboard</span>
+      </div>
+      <div class="tb-right">
+        <div class="tb-admin">
+          <div class="tb-avatar"><i class="fas fa-shield-halved"></i></div>
+          <div>
+            <div class="tb-name">Administrator</div>
+            <div class="tb-role">Wedbook Admin</div>
+          </div>
+        </div>
+        <button type="button" class="logout-btn" id="logoutBtn"><i class="fas fa-right-from-bracket"></i>Logout</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-head">
+        <h1>Dashboard</h1>
+        <div class="updated-line">
+          <i class="fas fa-clock"></i>
+          <span id="updatedText">Loading...</span>
+          <button type="button" class="refresh-btn" id="refreshBtn"><i class="fas fa-rotate-right"></i>Refresh</button>
+        </div>
+      </div>
+
+      <!-- skeleton -->
+      <div id="skeletonView">
+        <div class="stat-grid">
+          <div class="skeleton" style="height:110px;border-radius:14px"></div>
+          <div class="skeleton" style="height:110px;border-radius:14px"></div>
+          <div class="skeleton" style="height:110px;border-radius:14px"></div>
+          <div class="skeleton" style="height:110px;border-radius:14px"></div>
+          <div class="skeleton" style="height:110px;border-radius:14px"></div>
+          <div class="skeleton" style="height:110px;border-radius:14px"></div>
+          <div class="skeleton" style="height:110px;border-radius:14px"></div>
+          <div class="skeleton" style="height:110px;border-radius:14px"></div>
+        </div>
+      </div>
+
+      <!-- stats -->
+      <div id="statsView" hidden>
+        <div class="stat-grid">
+          <div class="stat"><div class="st-top"><div class="st-ico c1"><i class="fas fa-users"></i></div><span class="st-trend">total</span></div><b id="stTotalUsers">0</b><span class="st-label">Total Users</span></div>
+          <div class="stat"><div class="st-top"><div class="st-ico c2"><i class="fas fa-palette"></i></div><span class="st-trend">total</span></div><b id="stTotalArtists">0</b><span class="st-label">Total Artists</span></div>
+          <div class="stat"><div class="st-top"><div class="st-ico c3"><i class="fas fa-calendar-check"></i></div><span class="st-trend">total</span></div><b id="stTotalBookings">0</b><span class="st-label">Total Bookings</span></div>
+          <div class="stat"><div class="st-top"><div class="st-ico c4"><i class="fas fa-indian-rupee-sign"></i></div><span class="st-trend">revenue</span></div><b id="stTotalRevenue">&#8377;0</b><span class="st-label">Total Revenue</span></div>
+          <div class="stat"><div class="st-top"><div class="st-ico c1"><i class="fas fa-user-plus"></i></div><span class="st-trend">today</span></div><b id="stTodayUsers">0</b><span class="st-label">Today's Users</span></div>
+          <div class="stat"><div class="st-top"><div class="st-ico c2"><i class="fas fa-user-plus"></i></div><span class="st-trend">today</span></div><b id="stTodayArtists">0</b><span class="st-label">Today's Artists</span></div>
+          <div class="stat"><div class="st-top"><div class="st-ico c3"><i class="fas fa-calendar-day"></i></div><span class="st-trend">today</span></div><b id="stTodayBookings">0</b><span class="st-label">Today's Bookings</span></div>
+          <div class="stat"><div class="st-top"><div class="st-ico c4"><i class="fas fa-indian-rupee-sign"></i></div><span class="st-trend">today</span></div><b id="stTodayRevenue">&#8377;0</b><span class="st-label">Today's Revenue</span></div>
+        </div>
+
+        <h2 class="sec-title">Pending Alerts</h2>
+        <div class="alert-grid">
+          <a class="alert-card" href="topups.html">
+            <div class="alert-ico warn"><i class="fas fa-money-bill-wave"></i></div>
+            <div class="alert-info"><b id="alTopups">0</b><span>Pending Top-ups</span></div>
+            <i class="fas fa-chevron-right alert-go"></i>
+          </a>
+          <a class="alert-card" href="payments.html">
+            <div class="alert-ico info"><i class="fas fa-credit-card"></i></div>
+            <div class="alert-info"><b id="alPayments">0</b><span>Pending Plan Payments</span></div>
+            <i class="fas fa-chevron-right alert-go"></i>
+          </a>
+          <a class="alert-card" href="reports.html">
+            <div class="alert-ico pink"><i class="fas fa-flag"></i></div>
+            <div class="alert-info"><b id="alReports">0</b><span>Pending Reports</span></div>
+            <i class="fas fa-chevron-right alert-go"></i>
+          </a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- logout modal -->
+  <div class="modal-overlay" id="logoutModal">
+    <div class="modal">
+      <i class="fas fa-circle-exclamation q-icon"></i>
+      <h3>Logout from admin panel?</h3>
+      <p>You will need to sign in again with your admin email and password.</p>
+      <div class="modal-actions">
+        <button type="button" class="cancel" id="logoutCancelBtn">Cancel</button>
+        <button type="button" class="confirm" id="logoutConfirmBtn">Logout</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" aria-live="polite"></div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVdJhnLb7N_8UknVR_KHHqfqbCnZBr2a8",
+      authDomain: "wedbook-6b423.firebaseapp.com",
+      projectId: "wedbook-6b423",
+      storageBucket: "wedbook-6b423.firebasestorage.app",
+      messagingSenderId: "538489432314",
+      appId: "1:538489432314:web:7aa9fee5b60ee267704143"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db   = firebase.firestore();
+    const auth = firebase.auth();
+
+    /* ---------------- state ---------------- */
+    const ADMIN_UID = 'ReLlRdgtctQ4eZCh27F6Qn1Wnuc2';
+    const STATS_KEY = 'adminStats';
+    const STATS_TTL = 10 * 60 * 1000;   /* cache stats 10 minutes */
+    let currentUser = null;
+    let fetching = false;
+
+    const $ = function (id) { return document.getElementById(id); };
+    function fmt(n) { return Number(n || 0).toLocaleString('en-IN'); }
+    function tsMs(ts) { return (ts && ts.seconds) ? ts.seconds * 1000 : 0; }
+
+    /* ---------------- Toast ---------------- */
+    const toastContainer = $('toastContainer');
+    const TOAST_ICONS = { success:'fas fa-circle-check', error:'fas fa-circle-xmark', warning:'fas fa-triangle-exclamation', info:'fas fa-circle-info' };
+    function showToast(message, type) {
+      type = TOAST_ICONS[type] ? type : 'info';
+      const t = document.createElement('div');
+      t.className = 'toast ' + type;
+      t.setAttribute('role', 'status');
+      const ic = document.createElement('i'); ic.className = TOAST_ICONS[type];
+      const tx = document.createElement('span'); tx.textContent = message;
+      t.appendChild(ic); t.appendChild(tx); toastContainer.appendChild(t);
+      setTimeout(function () { t.classList.add('hide'); setTimeout(function () { t.remove(); }, 300); }, 3000);
+    }
+
+    /* ---------------- Offline / Online ---------------- */
+    const offlineBanner = $('offlineBanner');
+    let bannerTimer = null;
+    function setNetBanner(online) {
+      clearTimeout(bannerTimer);
+      if (online) {
+        offlineBanner.textContent = 'Back online!';
+        offlineBanner.classList.add('online'); offlineBanner.classList.add('show');
+        bannerTimer = setTimeout(function () { offlineBanner.classList.remove('show'); offlineBanner.classList.remove('online'); }, 2500);
+      } else {
+        offlineBanner.textContent = 'You are offline';
+        offlineBanner.classList.remove('online'); offlineBanner.classList.add('show');
+      }
+    }
+    window.addEventListener('offline', function () { setNetBanner(false); });
+    window.addEventListener('online', function () { setNetBanner(true); });
+    if (!navigator.onLine) { setNetBanner(false); }
+
+    /* ---------------- admin guard (UID check, never maintenance-blocked) ---------------- */
+    function adminLogout() {
+      auth.signOut().then(function () {
+        try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
+        window.location.replace('login.html');
+      });
+    }
+    auth.onAuthStateChanged(function (user) {
+      if (!user) {
+        try { sessionStorage.clear(); } catch (e) {}
+        window.location.replace('login.html');
+        return;
+      }
+      if (user.uid !== ADMIN_UID) {
+        showToast('This account is not authorized to access the admin panel.', 'error');
+        adminLogout();
+        return;
+      }
+      if (currentUser) { return; }
+      currentUser = user;
+      initDashboard();
+    });
+
+    /* ---------------- sidebar (mobile) ---------------- */
+    const sidebar = $('sidebar');
+    $('hamburger').addEventListener('click', function () {
+      sidebar.classList.toggle('open');
+      $('sbBackdrop').classList.toggle('show', sidebar.classList.contains('open'));
+    });
+    $('sbBackdrop').addEventListener('click', function () {
+      sidebar.classList.remove('open');
+      $('sbBackdrop').classList.remove('show');
+    });
+
+    /* ---------------- logout ---------------- */
+    const logoutModal = $('logoutModal');
+    $('logoutBtn').addEventListener('click', function () { logoutModal.classList.add('show'); });
+    $('logoutCancelBtn').addEventListener('click', function () { logoutModal.classList.remove('show'); });
+    logoutModal.addEventListener('click', function (e) {
+      if (e.target === logoutModal) { logoutModal.classList.remove('show'); }
+    });
+    $('logoutConfirmBtn').addEventListener('click', adminLogout);
+
+    /* ---------------- stats: cache 10 min + background refresh ---------------- */
+    function readCachedStats() {
+      try {
+        const raw = sessionStorage.getItem(STATS_KEY);
+        if (!raw) { return null; }
+        const obj = JSON.parse(raw);
+        if (obj && obj.savedAt && (Date.now() - obj.savedAt) < STATS_TTL) { return obj; }
+        return null;
+      } catch (e) { return null; }
+    }
+
+    function initDashboard() {
+      const cached = readCachedStats();
+      if (cached) {
+        renderStats(cached.data, cached.savedAt);
+        /* show cached immediately, fetch fresh in background */
+        fetchStats(true);
+      } else {
+        fetchStats(false);
+      }
+    }
+
+    async function fetchStats(background) {
+      if (fetching) { return; }
+      fetching = true;
+      if (!background) {
+        $('refreshBtn').querySelector('i').classList.add('fa-spin');
+      }
+      try {
+        const results = await Promise.all([
+          db.collection('users').limit(10000).get(),
+          db.collection('artists').limit(10000).get(),
+          db.collection('bookings').limit(10000).get(),
+          db.collection('topupRequests').where('status', '==', 'pending').limit(1000).get(),
+          db.collection('planPayments').where('status', '==', 'pending').limit(1000).get(),
+          db.collection('reports').where('status', '==', 'pending').limit(1000).get()
+        ]);
+
+        const startToday = new Date();
+        startToday.setHours(0, 0, 0, 0);
+        const todayMs = startToday.getTime();
+
+        const isToday = function (d) { return tsMs(d.createdAt) >= todayMs; };
+
+        const users = results[0].docs.map(function (d) { return d.data(); });
+        const artists = results[1].docs.map(function (d) { return d.data(); });
+        const bookings = results[2].docs.map(function (d) { return d.data(); });
+        const pendingTopups = results[3].size;
+        const pendingPayments = results[4].size;
+        const pendingReports = results[5].size;
+
+        const completed = bookings.filter(function (b) { return b.status === 'completed'; });
+        const totalRevenue = completed.reduce(function (sum, b) { return sum + Number(b.platformFee || 0); }, 0);
+        const todayRevenue = completed.filter(isToday).reduce(function (sum, b) { return sum + Number(b.platformFee || 0); }, 0);
+
+        const data = {
+          totalUsers: users.length,
+          totalArtists: artists.length,
+          totalBookings: bookings.length,
+          totalRevenue: totalRevenue,
+          todayUsers: users.filter(isToday).length,
+          todayArtists: artists.filter(isToday).length,
+          todayBookings: bookings.filter(isToday).length,
+          todayRevenue: todayRevenue,
+          pendingTopups: pendingTopups,
+          pendingPayments: pendingPayments,
+          pendingReports: pendingReports
+        };
+
+        const savedAt = Date.now();
+        try { sessionStorage.setItem(STATS_KEY, JSON.stringify({ savedAt: savedAt, data: data })); } catch (e) {}
+        renderStats(data, savedAt);
+      } catch (err) {
+        if (!background) {
+          $('updatedText').textContent = 'Could not load stats';
+          showToast((err && err.message) ? err.message : 'Could not load stats. Please try again.', 'error');
+        }
+      } finally {
+        fetching = false;
+        $('refreshBtn').querySelector('i').classList.remove('fa-spin');
+      }
+    }
+
+    function renderStats(data, savedAt) {
+      $('stTotalUsers').textContent = fmt(data.totalUsers);
+      $('stTotalArtists').textContent = fmt(data.totalArtists);
+      $('stTotalBookings').textContent = fmt(data.totalBookings);
+      $('stTotalRevenue').innerHTML = '&#8377;' + fmt(data.totalRevenue);
+      $('stTodayUsers').textContent = fmt(data.todayUsers);
+      $('stTodayArtists').textContent = fmt(data.todayArtists);
+      $('stTodayBookings').textContent = fmt(data.todayBookings);
+      $('stTodayRevenue').innerHTML = '&#8377;' + fmt(data.todayRevenue);
+
+      $('alTopups').textContent = fmt(data.pendingTopups);
+      $('alPayments').textContent = fmt(data.pendingPayments);
+      $('alReports').textContent = fmt(data.pendingReports);
+
+      /* sidebar pending badges */
+      setSbBadge($('sbTopupsBadge'), data.pendingTopups);
+      setSbBadge($('sbPaymentsBadge'), data.pendingPayments);
+      setSbBadge($('sbReportsBadge'), data.pendingReports);
+
+      /* "Last updated: X minutes ago" */
+      const mins = Math.floor((Date.now() - savedAt) / 60000);
+      $('updatedText').textContent = mins < 1 ? 'Last updated: just now' : 'Last updated: ' + mins + ' minute' + (mins === 1 ? '' : 's') + ' ago';
+
+      $('skeletonView').hidden = true;
+      $('statsView').hidden = false;
+    }
+
+    function setSbBadge(el, n) {
+      if (!el) { return; }
+      if (n > 0) { el.textContent = n > 99 ? '99+' : String(n); el.classList.add('show'); }
+      else { el.classList.remove('show'); }
+    }
+
+    $('refreshBtn').addEventListener('click', function () {
+      try { sessionStorage.removeItem(STATS_KEY); } catch (e) {}
+      fetchStats(false);
+    });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/service-worker.js');
+    }
+  </script>
+</body>
+</html>

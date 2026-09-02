@@ -1,0 +1,6 @@
+# Wedbook - Netlify configuration
+# Static site at project root + Netlify Functions in /netlify/functions
+# NOTE: Set "Publish directory" to the project root (.) in the Netlify UI.
+
+[build]
+  functions = "netlify/functions"

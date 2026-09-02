@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="description" content="Your Wedbook wallet - balance, top-ups and transaction history."/>
+  <title>My Wallet - Wedbook</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="/manifest.json"/>
+  <meta name="theme-color" content="#FF69B4"/>
+  <link rel="apple-touch-icon" href="/icons/icon-192.png"/>
+
+  <!-- Font Awesome 6.5 Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+  <!-- Google Fonts: Poppins + Open Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet"/>
+
+  <!-- Firebase compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root{
+      --primary:#FFB6C1;--secondary:#FF69B4;--accent:#FF6B81;--bg:#FFFFFF;
+      --card-bg:#FFFFFF;--page-bg:#FFF5F7;--text-dark:#333333;--text-light:#666666;
+      --text-muted:#999999;--success:#4CAF50;--error:#F44336;--warning:#FF9800;
+      --info:#2196F3;--border:#F0F0F0;--skeleton-bg:#F0F0F0;--skeleton-shine:#E0E0E0;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    [hidden]{display:none !important}
+    body{min-height:100vh;background:var(--page-bg);color:var(--text-dark);font-family:'Open Sans',sans-serif;padding-bottom:80px;padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+
+    #offlineBanner{position:fixed;top:0;left:0;right:0;z-index:999;background:var(--error);color:#fff;font-size:13px;font-weight:600;text-align:center;padding:10px 16px;transform:translateY(-110%);transition:transform .3s ease}
+    #offlineBanner.show{transform:translateY(0)}
+    #offlineBanner.online{background:var(--success)}
+
+    .header{position:sticky;top:0;z-index:100;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+    .header-inner{max-width:500px;margin:0 auto;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+    .header .logo{font-family:'Poppins',sans-serif;font-weight:700;font-size:20px;letter-spacing:.4px;text-decoration:none}
+    .header .logo .wed{color:#FF69B4}
+    .header .logo .book{color:#333333}
+    .bell-wrap{position:relative;display:inline-flex;width:40px;height:40px}
+    .bell-wrap a{display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;color:#333333;transition:all .3s ease}
+    .bell-wrap a:hover{background:#FFF0F5;color:#FF69B4}
+    .bell-wrap i{font-size:19px}
+    .badge{position:absolute;top:-1px;right:-3px;background:#FF69B4;color:#fff;font-size:10px;font-weight:600;min-width:16px;height:16px;border-radius:8px;display:none;align-items:center;justify-content:center;padding:0 4px;border:2px solid #fff}
+
+    .page{max-width:500px;margin:0 auto;padding:16px 20px 40px}
+    .skeleton{background:var(--skeleton-bg);position:relative;overflow:hidden;border-radius:8px}
+    .skeleton::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);animation:shimmer 1.3s infinite}
+    @keyframes shimmer{100%{transform:translateX(100%)}}
+    .white-card{background:var(--card-bg);border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+
+    /* balance card */
+    .balance-card{background:linear-gradient(135deg,#FF69B4,#FF6B81);border-radius:16px;color:#fff;padding:24px 20px;box-shadow:0 8px 20px rgba(255,105,180,.3)}
+    .balance-card .blabel{font-size:12px;opacity:.9;display:flex;align-items:center;gap:8px}
+    .balance-card .bamount{font-family:'Poppins',sans-serif;font-weight:700;font-size:34px;margin-top:8px}
+    .add-btn{margin-top:16px;height:44px;padding:0 22px;border-radius:25px;border:none;background:#fff;color:#FF69B4;font-family:'Poppins',sans-serif;font-weight:600;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:all .3s ease}
+    .add-btn:hover{filter:brightness(.97)}
+    .add-btn:active{transform:scale(.97)}
+
+    /* top-up panel */
+    .topup-panel{margin-top:14px;padding:18px 16px}
+    .panel-title{font-family:'Poppins',sans-serif;font-weight:600;font-size:16px;display:flex;align-items:center;gap:8px}
+    .panel-title i{color:#FF69B4}
+    .panel-sub{font-size:12px;color:var(--text-muted);margin-top:4px}
+    .amount-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+    .amt-chip{height:44px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font-family:'Poppins',sans-serif;font-weight:600;font-size:14px;color:var(--text-dark);cursor:pointer;transition:all .3s ease}
+    .amt-chip.active{border-color:#FF69B4;background:#FFF0F5;color:#FF69B4}
+    .custom-row{display:flex;align-items:center;gap:8px;margin-top:12px;border:1.5px solid var(--border);border-radius:12px;padding:0 14px;height:48px}
+    .custom-row span{font-size:16px;color:var(--text-muted)}
+    .custom-row input{flex:1;border:none;outline:none;height:100%;font-family:'Poppins',sans-serif;font-size:16px;background:none;color:var(--text-dark);min-width:0}
+
+    .pay-card{margin-top:14px;background:#FFF9FA;border:1.5px dashed #FFB6C1;border-radius:12px;padding:14px}
+    .pay-row{display:flex;align-items:center;gap:12px}
+    .pay-row img{width:96px;height:96px;object-fit:contain;border-radius:10px;background:#fff;border:1px solid var(--border)}
+    .qr-ph{width:96px;height:96px;border-radius:10px;background:#fff;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;color:#CCCCCC;font-size:24px}
+    .upi-box{flex:1;min-width:0}
+    .upi-box .ulabel{font-size:11px;color:var(--text-muted)}
+    .upi-box .uval{font-family:'Poppins',sans-serif;font-weight:600;font-size:14px;word-break:break-all;margin-top:2px}
+    .copy-btn{margin-top:8px;height:34px;padding:0 14px;border-radius:17px;border:1.5px solid #FF69B4;background:#fff;color:#FF69B4;font-family:'Poppins',sans-serif;font-weight:500;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .3s ease}
+    .copy-btn:hover{background:#FFF0F5}
+    .pay-hint{font-size:11px;color:var(--text-light);margin-top:10px;line-height:1.5}
+
+    /* upload */
+    .upload-label{display:flex;align-items:center;gap:12px;margin-top:14px;border:1.5px dashed #FFB6C1;border-radius:12px;padding:14px;cursor:pointer;transition:all .3s ease}
+    .upload-label:hover{background:#FFF9FA}
+    .upload-label input{display:none}
+    .upload-label .up-ico{width:42px;height:42px;border-radius:12px;background:#FFF0F5;color:#FF69B4;font-size:17px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+    .upload-label .up-txt b{font-size:13px;display:block}
+    .upload-label .up-txt span{font-size:11px;color:var(--text-muted)}
+    .shot-preview{margin-top:10px;display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:8px}
+    .shot-preview img{width:44px;height:44px;border-radius:8px;object-fit:cover}
+    .shot-preview .fname{flex:1;font-size:12px;color:var(--text-light);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .shot-preview button{width:30px;height:30px;border:none;background:#F5F5F5;color:#666;border-radius:50%;font-size:12px;cursor:pointer}
+
+    .primary-btn{width:100%;height:48px;border-radius:25px;border:none;background:#FF69B4;color:#fff;font-family:'Poppins',sans-serif;font-weight:600;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 6px 16px rgba(255,105,180,.3);transition:all .3s ease;margin-top:16px}
+    .primary-btn:hover{filter:brightness(.96)}
+    .primary-btn:active{transform:scale(.98)}
+    .primary-btn[disabled]{opacity:.6;pointer-events:none}
+    .ghost-btn{margin-top:10px;width:100%;height:44px;border-radius:25px;border:1.5px solid var(--border);background:#fff;color:var(--text-light);font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;cursor:pointer;transition:all .3s ease}
+    .ghost-btn:hover{border-color:#CCCCCC}
+
+    /* lists */
+    .sec-head{display:flex;align-items:center;justify-content:space-between;margin:22px 0 12px}
+    .sec-head h2{font-family:'Poppins',sans-serif;font-weight:600;font-size:16px}
+    .req-card{padding:14px 16px;margin-bottom:10px;display:flex;align-items:center;gap:12px}
+    .req-ico{width:40px;height:40px;border-radius:12px;background:#FFF0F5;color:#FF69B4;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+    .req-info{flex:1;min-width:0}
+    .req-info b{font-family:'Poppins',sans-serif;font-size:14px;font-weight:600;display:block}
+    .req-info span{font-size:11px;color:var(--text-muted);display:block;margin-top:2px}
+    .req-side{text-align:right}
+    .req-amt{font-family:'Poppins',sans-serif;font-weight:600;font-size:14px}
+    .status-badge{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 10px;border-radius:11px;font-size:10px;font-weight:600;margin-top:4px}
+    .status-badge.pending{background:#FFF3E0;color:#FF9800}
+    .status-badge.approved{background:#E8F5E9;color:#4CAF50}
+    .status-badge.rejected{background:#FFEBEE;color:#F44336}
+    .rej-reason{font-size:11px;color:var(--error);margin-top:6px}
+
+    .tx-card{padding:13px 16px;margin-bottom:10px;display:flex;align-items:center;gap:12px}
+    .tx-ico{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+    .tx-ico.credit{background:#E8F5E9;color:#4CAF50}
+    .tx-ico.debit{background:#FFEBEE;color:#F44336}
+    .tx-info{flex:1;min-width:0}
+    .tx-info b{font-size:13px;font-weight:600;display:block}
+    .tx-info span{font-size:11px;color:var(--text-muted)}
+    .tx-amt{font-family:'Poppins',sans-serif;font-weight:600;font-size:14px}
+    .tx-amt.credit{color:var(--success)}
+    .tx-amt.debit{color:var(--error)}
+
+    .empty{padding:30px 20px;text-align:center}
+    .empty i{font-size:32px;color:#CCCCCC}
+    .empty h3{font-family:'Poppins',sans-serif;font-weight:600;font-size:14px;margin-top:10px}
+    .empty p{font-size:12px;color:var(--text-muted);margin-top:4px}
+    .error-card{padding:28px 20px;text-align:center}
+    .error-card i{font-size:34px;color:var(--error)}
+    .error-card h3{font-family:'Poppins',sans-serif;font-weight:600;font-size:16px;margin-top:12px}
+    .error-card p{font-size:13px;color:var(--text-light);margin-top:6px}
+    .retry-btn{margin-top:16px;height:44px;padding:0 24px;border-radius:25px;border:none;background:#FF69B4;color:#fff;font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;cursor:pointer;transition:all .3s ease}
+
+    .bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:500px;height:60px;background:#fff;border-top:1px solid #F0F0F0;display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
+    .nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;color:#999;font-size:11px;font-family:'Open Sans',sans-serif;transition:color .3s ease;cursor:pointer}
+    .nav-item i{font-size:20px}
+    .nav-item.active{color:#FF69B4}
+    .nav-icon-wrap{position:relative;display:inline-flex}
+    .nav-badge{position:absolute;top:-7px;right:-13px;background:#FF69B4;color:#fff;font-size:10px;font-weight:600;min-width:16px;height:16px;border-radius:8px;display:none;align-items:center;justify-content:center;padding:0 4px;border:2px solid #fff}
+
+    #toastContainer{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);z-index:1600;display:flex;flex-direction:column;gap:8px;width:min(92vw,360px);pointer-events:none}
+    .toast{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:12px;color:#fff;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.15);animation:toastIn .3s ease}
+    .toast.success{background:var(--success)}
+    .toast.error{background:var(--error)}
+    .toast.warning{background:var(--warning)}
+    .toast.info{background:var(--info)}
+    .toast.hide{opacity:0;transform:translateY(8px);transition:all .3s ease}
+    @keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+    .maintenance-overlay{position:fixed;inset:0;background:var(--page-bg);z-index:2000;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px}
+    .maintenance-overlay.show{display:flex}
+    .maintenance-overlay .maint-icon{font-size:46px;color:#FF69B4;margin-bottom:18px;animation:maintSpin 3s linear infinite}
+    @keyframes maintSpin{100%{transform:rotate(360deg)}}
+    .maintenance-overlay h2{font-family:'Poppins',sans-serif;font-weight:600;font-size:20px}
+    .maintenance-overlay p{font-size:14px;color:var(--text-light);margin-top:10px;max-width:340px;line-height:1.6}
+    .maintenance-overlay .maint-contact{font-size:12px;color:var(--text-muted)}
+  </style>
+</head>
+<body>
+  <div id="offlineBanner" role="alert">You are offline</div>
+
+  <div id="maintenanceOverlay" class="maintenance-overlay">
+    <i class="fas fa-screwdriver-wrench maint-icon"></i>
+    <h2>We'll Be Right Back</h2>
+    <p id="maintMessage">We are performing scheduled maintenance. Please check back soon.</p>
+    <p class="maint-contact" id="maintContact"></p>
+  </div>
+
+  <header class="header">
+    <div class="header-inner">
+      <a class="logo" href="index.html" aria-label="Wedbook home"><span class="wed">Wed</span><span class="book">book</span></a>
+      <div class="bell-wrap">
+        <a href="notifications.html" aria-label="Notifications"><i class="fas fa-bell"></i></a>
+        <span class="badge" id="bellBadge">0</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <!-- skeleton -->
+    <div id="skeletonView">
+      <div class="skeleton" style="height:150px;border-radius:16px"></div>
+      <div class="skeleton" style="height:80px;border-radius:12px;margin-top:14px"></div>
+      <div class="skeleton" style="height:60px;border-radius:12px;margin-top:14px"></div>
+    </div>
+
+    <div id="errorView" hidden>
+      <div class="white-card error-card">
+        <i class="fas fa-circle-exclamation"></i>
+        <h3>Something went wrong</h3>
+        <p id="errorMsg">Please check your connection and try again.</p>
+        <button type="button" class="retry-btn" id="retryBtn"><i class="fas fa-rotate-right"></i> Retry</button>
+      </div>
+    </div>
+
+    <div id="content" hidden>
+      <!-- balance -->
+      <div class="balance-card">
+        <div class="blabel"><i class="fas fa-wallet"></i> Wallet Balance</div>
+        <div class="bamount" id="walletAmount">&#8377;0</div>
+        <button type="button" class="add-btn" id="addMoneyBtn"><i class="fas fa-plus"></i> Add Money</button>
+      </div>
+
+      <!-- top-up panel -->
+      <div class="white-card topup-panel" id="topupPanel" hidden>
+        <div class="panel-title"><i class="fas fa-indian-rupee-sign"></i> Add Money to Wallet</div>
+        <p class="panel-sub">Select an amount, pay via UPI, then upload the payment screenshot for admin approval.</p>
+
+        <div class="amount-grid" id="amountGrid"></div>
+        <div class="custom-row">
+          <span>&#8377;</span>
+          <input type="number" id="customAmount" inputmode="numeric" min="0" placeholder="Enter custom amount"/>
+        </div>
+
+        <div class="pay-card" id="payCard" hidden>
+          <div class="pay-row">
+            <img id="qrImg" src="" alt="Admin QR code" hidden/>
+            <div class="qr-ph" id="qrPh"><i class="fas fa-qrcode"></i></div>
+            <div class="upi-box">
+              <div class="ulabel">Admin UPI ID</div>
+              <div class="uval" id="upiVal">--</div>
+              <button type="button" class="copy-btn" id="copyUpiBtn"><i class="fas fa-copy"></i> Copy UPI ID</button>
+            </div>
+          </div>
+          <p class="pay-hint">Pay the selected amount to this UPI ID or scan the QR, then upload the payment screenshot below.</p>
+        </div>
+
+        <label class="upload-label" for="shotInput">
+          <div class="up-ico"><i class="fas fa-image"></i></div>
+          <div class="up-txt"><b>Upload Payment Screenshot</b><span>Image only, max 15MB</span></div>
+          <input type="file" id="shotInput" accept="image/*"/>
+        </label>
+        <div class="shot-preview" id="shotPreview" hidden>
+          <img id="shotImg" src="" alt="Screenshot preview"/>
+          <div class="fname" id="shotName"></div>
+          <button type="button" id="shotRemove" aria-label="Remove"><i class="fas fa-xmark"></i></button>
+        </div>
+
+        <button type="button" class="primary-btn" id="submitTopupBtn">
+          <i class="fas fa-paper-plane"></i> Submit Top-up Request
+        </button>
+        <button type="button" class="ghost-btn" id="cancelTopupBtn">Cancel</button>
+      </div>
+
+      <!-- requests -->
+      <div class="sec-head"><h2>Top-up Requests</h2></div>
+      <div id="reqList"></div>
+      <div id="reqEmpty" class="white-card empty" hidden>
+        <i class="fas fa-receipt"></i>
+        <h3>No top-up requests yet</h3>
+        <p>Tap "Add Money" to add funds to your wallet.</p>
+      </div>
+
+      <!-- transactions -->
+      <div class="sec-head"><h2>Transactions</h2></div>
+      <div id="txList"></div>
+      <div id="txEmpty" class="white-card empty" hidden>
+        <i class="fas fa-clock-rotate-left"></i>
+        <h3>No transactions yet</h3>
+        <p>Your wallet activity will appear here.</p>
+      </div>
+    </div>
+  </main>
+
+  <nav class="bottom-nav">
+    <a class="nav-item" href="index.html"><i class="fas fa-house"></i><span>Home</span></a>
+    <a class="nav-item" href="search.html"><i class="fas fa-magnifying-glass"></i><span>Search</span></a>
+    <a class="nav-item" href="bookings.html"><i class="fas fa-calendar-check"></i><span>Bookings</span></a>
+    <a class="nav-item" href="wishlist.html" id="navWishlist">
+      <span class="nav-icon-wrap"><i class="fas fa-heart"></i><span class="nav-badge" id="wNavBadge">0</span></span>
+      <span>Wishlist</span>
+    </a>
+    <a class="nav-item" href="profile.html"><i class="fas fa-user"></i><span>Profile</span></a>
+  </nav>
+
+  <div id="toastContainer" aria-live="polite"></div>
+
+  <script>
+    /* ---------------- Firebase ---------------- */
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVdJhnLb7N_8UknVR_KHHqfqbCnZBr2a8",
+      authDomain: "wedbook-6b423.firebaseapp.com",
+      projectId: "wedbook-6b423",
+      storageBucket: "wedbook-6b423.firebasestorage.app",
+      messagingSenderId: "538489432314",
+      appId: "1:538489432314:web:7aa9fee5b60ee267704143"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db   = firebase.firestore();
+    const auth = firebase.auth();
+
+    /* ---------------- state ---------------- */
+    let currentUser = null;
+    let userData = null;
+    let topupSettings = null;
+    let selectedAmount = null;
+    let shotFile = null;
+    let submitting = false;
+    const listeners = [];
+    const RL_KEY = 'wedbook_rl_topup';
+    const RL_WINDOW = 5 * 60 * 1000;
+    const RL_MAX = 3;
+
+    const $ = function (id) { return document.getElementById(id); };
+    function esc(s) {
+      return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function fmt(n) { return Number(n || 0).toLocaleString('en-IN'); }
+    function fmtDate(ts) {
+      if (ts && ts.seconds) { return new Date(ts.seconds * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); }
+      return '';
+    }
+
+    /* ---------------- Toast ---------------- */
+    const toastContainer = $('toastContainer');
+    const TOAST_ICONS = { success:'fas fa-circle-check', error:'fas fa-circle-xmark', warning:'fas fa-triangle-exclamation', info:'fas fa-circle-info' };
+    function showToast(message, type) {
+      type = TOAST_ICONS[type] ? type : 'info';
+      const t = document.createElement('div');
+      t.className = 'toast ' + type;
+      t.setAttribute('role', 'status');
+      const ic = document.createElement('i'); ic.className = TOAST_ICONS[type];
+      const tx = document.createElement('span'); tx.textContent = message;
+      t.appendChild(ic); t.appendChild(tx); toastContainer.appendChild(t);
+      setTimeout(function () { t.classList.add('hide'); setTimeout(function () { t.remove(); }, 300); }, 3000);
+    }
+
+    /* ---------------- Offline / Online ---------------- */
+    const offlineBanner = $('offlineBanner');
+    let bannerTimer = null;
+    function setNetBanner(online) {
+      clearTimeout(bannerTimer);
+      if (online) {
+        offlineBanner.textContent = 'Back online!';
+        offlineBanner.classList.add('online'); offlineBanner.classList.add('show');
+        bannerTimer = setTimeout(function () { offlineBanner.classList.remove('show'); offlineBanner.classList.remove('online'); }, 2500);
+      } else {
+        offlineBanner.textContent = 'You are offline';
+        offlineBanner.classList.remove('online'); offlineBanner.classList.add('show');
+      }
+    }
+    window.addEventListener('offline', function () { setNetBanner(false); });
+    window.addEventListener('online', function () { setNetBanner(true); });
+    if (!navigator.onLine) { setNetBanner(false); }
+
+    /* ---------------- settings + maintenance ---------------- */
+    const SETTINGS_TTL = 30 * 60 * 1000;
+    function readCachedSettings() {
+      try {
+        const raw = localStorage.getItem('platformSettings');
+        if (!raw) { return null; }
+        const obj = JSON.parse(raw);
+        if (obj && obj.savedAt && (Date.now() - obj.savedAt) < SETTINGS_TTL) { return obj.data; }
+        return null;
+      } catch (e) { return null; }
+    }
+    async function getPlatformSettings(force) {
+      const cached = force ? null : readCachedSettings();
+      if (cached) { return cached; }
+      const snap = await db.collection('settings').doc('platform').get();
+      const data = snap.exists ? snap.data() : {};
+      try { localStorage.setItem('platformSettings', JSON.stringify({ savedAt: Date.now(), data: data })); } catch (e) {}
+      return data;
+    }
+    function showMaintenance(s) {
+      $('maintMessage').textContent = s.maintenanceMessage || 'We are performing scheduled maintenance. Please check back soon.';
+      let c = '';
+      if (s.contactEmail) { c += s.contactEmail; }
+      if (s.contactPhone) { c += (c ? '  |  ' : '') + s.contactPhone; }
+      $('maintContact').textContent = c;
+      $('maintenanceOverlay').classList.add('show');
+    }
+    async function checkMaintenance() {
+      try {
+        const s = await getPlatformSettings();
+        if (s && s.maintenanceMode) { showMaintenance(s); }
+      } catch (e) {}
+    }
+
+    /* ---------------- auth guard ---------------- */
+    function forceLogout() {
+      listeners.forEach(function (fn) { try { fn(); } catch (e) {} });
+      listeners.length = 0;
+      auth.signOut().then(function () {
+        try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
+        window.location.replace('login.html');
+      });
+    }
+    auth.onAuthStateChanged(async function (user) {
+      if (!user) { window.location.replace('login.html'); return; }
+      if (currentUser) { return; }
+      currentUser = user;
+      checkMaintenance();
+      try {
+        const snap = await db.collection('users').doc(user.uid).get();
+        if (!snap.exists) { window.location.replace('profile.html'); return; }
+        userData = snap.data();
+        if (userData.isBlocked) { showToast('Your account has been blocked by the admin.', 'error'); setTimeout(forceLogout, 1200); return; }
+        if (!userData.profileComplete) { window.location.replace('profile.html'); return; }
+        startBellListener();
+        await loadPage();
+      } catch (err) {
+        showError((err && err.message) ? err.message : 'Please check your connection and try again.');
+      }
+    });
+
+    function showError(msg) {
+      $('skeletonView').hidden = true;
+      $('content').hidden = true;
+      $('errorMsg').textContent = msg;
+      $('errorView').hidden = false;
+    }
+    $('retryBtn').addEventListener('click', function () {
+      $('errorView').hidden = true;
+      $('skeletonView').hidden = false;
+      loadPage();
+    });
+
+    /* ---------------- bell badge ---------------- */
+    let bellStarted = false;
+    function startBellListener() {
+      if (bellStarted) { return; }
+      bellStarted = true;
+      const un = db.collection('notifications')
+        .where('recipientId', '==', currentUser.uid)
+        .where('recipientType', '==', 'user')
+        .where('isRead', '==', false)
+        .onSnapshot(function (snap) { setBadge($('bellBadge'), snap.size); }, function (err) {});
+      listeners.push(un);
+    }
+    function setBadge(el, n) {
+      if (!el) { return; }
+      if (n > 0) { el.textContent = n > 99 ? '99+' : String(n); el.style.display = 'flex'; }
+      else { el.style.display = 'none'; }
+    }
+
+    /* ---------------- wallet balance (real-time) ---------------- */
+    let walletStarted = false;
+    function startWalletListener() {
+      if (walletStarted) { return; }
+      walletStarted = true;
+      const un = db.collection('users').doc(currentUser.uid).onSnapshot(function (snap) {
+        if (snap.exists) {
+          userData = snap.data();
+          $('walletAmount').innerHTML = '&#8377;' + fmt(userData.walletBalance || 0);
+        }
+      }, function (err) {});
+      listeners.push(un);
+    }
+
+    /* ---------------- page load ---------------- */
+    async function loadPage() {
+      const [tSnap, reqSnap, txSnap] = await Promise.all([
+        db.collection('settings').doc('topup').get(),
+        db.collection('topupRequests').where('userId', '==', currentUser.uid).limit(20).get(),
+        db.collection('walletTransactions').where('ownerId', '==', currentUser.uid).limit(30).get()
+      ]);
+      topupSettings = tSnap.exists ? tSnap.data() : {};
+      renderAmounts();
+      renderPayInfo();
+      renderRequests(reqSnap.docs.map(function (d) { return d.data(); }));
+      renderTransactions(txSnap.docs.map(function (d) { return d.data(); }));
+      $('skeletonView').hidden = true;
+      $('content').hidden = false;
+      startWalletListener();
+    }
+
+    function renderAmounts() {
+      const amounts = (topupSettings && Array.isArray(topupSettings.amounts)) ? topupSettings.amounts : [99, 199, 299, 499, 999];
+      const grid = $('amountGrid');
+      grid.innerHTML = '';
+      amounts.forEach(function (a) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'amt-chip';
+        b.textContent = '\u20B9' + fmt(a);
+        b.addEventListener('click', function () {
+          selectedAmount = Number(a);
+          $('customAmount').value = '';
+          grid.querySelectorAll('.amt-chip').forEach(function (c) { c.classList.remove('active'); });
+          b.classList.add('active');
+          renderPayInfo();
+        });
+        grid.appendChild(b);
+      });
+    }
+
+    function currentAmount() {
+      if (selectedAmount !== null) { return selectedAmount; }
+      const v = Number($('customAmount').value);
+      return isNaN(v) || v <= 0 ? null : v;
+    }
+
+    $('customAmount').addEventListener('input', function () {
+      selectedAmount = null;
+      $('amountGrid').querySelectorAll('.amt-chip').forEach(function (c) { c.classList.remove('active'); });
+      renderPayInfo();
+    });
+
+    function renderPayInfo() {
+      const amt = currentAmount();
+      const card = $('payCard');
+      if (!amt) { card.hidden = true; return; }
+      card.hidden = false;
+      if (topupSettings && topupSettings.qrCodeUrl) {
+        $('qrImg').src = topupSettings.qrCodeUrl;
+        $('qrImg').hidden = false;
+        $('qrPh').hidden = true;
+      } else {
+        $('qrImg').hidden = true;
+        $('qrPh').hidden = false;
+      }
+      $('upiVal').textContent = (topupSettings && topupSettings.upiId) ? topupSettings.upiId : 'Not configured';
+    }
+
+    /* ---------------- top-up panel open/close ---------------- */
+    $('addMoneyBtn').addEventListener('click', function () {
+      $('topupPanel').hidden = false;
+      $('topupPanel').scrollIntoView({ behavior: 'smooth' });
+    });
+    $('cancelTopupBtn').addEventListener('click', function () {
+      $('topupPanel').hidden = true;
+      resetTopupForm();
+    });
+    function resetTopupForm() {
+      selectedAmount = null;
+      shotFile = null;
+      $('customAmount').value = '';
+      $('shotInput').value = '';
+      $('shotPreview').hidden = true;
+      $('amountGrid').querySelectorAll('.amt-chip').forEach(function (c) { c.classList.remove('active'); });
+      renderPayInfo();
+    }
+
+    /* ---------------- UPI copy ---------------- */
+    $('copyUpiBtn').addEventListener('click', async function () {
+      const val = $('upiVal').textContent;
+      if (!val || val === 'Not configured') { showToast('UPI ID not configured yet', 'warning'); return; }
+      try {
+        await navigator.clipboard.writeText(val);
+        showToast('UPI ID copied', 'success');
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = val; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); showToast('UPI ID copied', 'success'); }
+        catch (e2) { showToast('Could not copy', 'error'); }
+        ta.remove();
+      }
+    });
+
+    /* ---------------- screenshot input ---------------- */
+    $('shotInput').addEventListener('change', function () {
+      const file = $('shotInput').files[0];
+      if (!file) { return; }
+      if (!file.type.startsWith('image/')) {
+        $('shotInput').value = '';
+        showToast('Only image files are allowed', 'error');
+        return;
+      }
+      if (file.size > 15 * 1024 * 1024) {
+        $('shotInput').value = '';
+        showToast('Image must be under 15MB', 'error');
+        return;
+      }
+      shotFile = file;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        $('shotImg').src = e.target.result;
+        $('shotName').textContent = file.name;
+        $('shotPreview').hidden = false;
+      };
+      reader.readAsDataURL(file);
+    });
+    $('shotRemove').addEventListener('click', function () {
+      shotFile = null;
+      $('shotInput').value = '';
+      $('shotPreview').hidden = true;
+    });
+
+    /* ---------------- rate limiting (max 3 per 5 min) ---------------- */
+    function rlTimestamps() {
+      try {
+        const arr = JSON.parse(localStorage.getItem(RL_KEY) || '[]');
+        return arr.filter(function (t) { return (Date.now() - t) < RL_WINDOW; });
+      } catch (e) { return []; }
+    }
+    function isRateLimited() {
+      const arr = rlTimestamps();
+      try { localStorage.setItem(RL_KEY, JSON.stringify(arr)); } catch (e) {}
+      return arr.length >= RL_MAX;
+    }
+    function markRequest() {
+      const arr = rlTimestamps();
+      arr.push(Date.now());
+      try { localStorage.setItem(RL_KEY, JSON.stringify(arr)); } catch (e) {}
+    }
+
+    /* ---------------- submit top-up request ---------------- */
+    $('submitTopupBtn').addEventListener('click', async function () {
+      if (submitting) { return; }
+      const amount = currentAmount();
+      const minAmt = (topupSettings && Number(topupSettings.minimumAmount) > 0) ? Number(topupSettings.minimumAmount) : 0;
+
+      if (!amount) { showToast('Please select or enter an amount', 'error'); return; }
+      if (minAmt && amount < minAmt) { showToast('Minimum top-up amount is \u20B9' + fmt(minAmt), 'error'); return; }
+      if (!shotFile) { showToast('Please upload the payment screenshot', 'error'); return; }
+      if (isRateLimited()) { showToast('Too many requests. Please wait a few minutes before trying again.', 'warning'); return; }
+
+      submitting = true;
+      const btn = $('submitTopupBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting...';
+      try {
+        /* 1. Get auth signature from Netlify Function */
+        const authRes = await fetch('/.netlify/functions/auth');
+        const authData = await authRes.json();
+
+        /* 2. Upload DIRECTLY to ImageKit (browser -> ImageKit) */
+        const fd = new FormData();
+        fd.append('file', shotFile);
+        fd.append('fileName', 'wedbook_' + Date.now());
+        fd.append('publicKey', 'public_avNuMZ//L4QnjyWqPSPZhPtqfo4=');
+        fd.append('token', authData.token);
+        fd.append('expire', authData.expire);
+        fd.append('signature', authData.signature);
+        fd.append('useUniqueFileName', 'true');
+        const r = await fetch('https://upload.imagekit.io/api/v1/files/upload', { method: 'POST', body: fd });
+        const data = await r.json();
+        if (!data.url) {
+          showToast(data.message || 'Upload failed', 'error');
+          return;
+        }
+
+        /* 3. Create the top-up request */
+        await db.collection('topupRequests').add({
+          userId: currentUser.uid,
+          userName: userData.fullName || userData.displayName || '',
+          userEmail: userData.email || '',
+          amount: amount,
+          screenshotUrl: data.url,
+          screenshotFileId: data.fileId,
+          status: 'pending',
+          rejectionReason: null,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+          processedAt: null,
+          processedBy: null
+        });
+        markRequest();
+        showToast('Request Submitted. It is now pending admin approval.', 'success');
+        resetTopupForm();
+        $('topupPanel').hidden = true;
+        const reqSnap = await db.collection('topupRequests').where('userId', '==', currentUser.uid).limit(20).get();
+        renderRequests(reqSnap.docs.map(function (d) { return d.data(); }));
+      } catch (err) {
+        showToast((err && err.message) ? err.message : 'Could not submit request. Please try again.', 'error');
+      } finally {
+        submitting = false;
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-paper-plane"></i> Submit Top-up Request';
+      }
+    });
+
+    /* ---------------- lists ---------------- */
+    function renderRequests(list) {
+      list.sort(function (a, b) {
+        const ta = a.createdAt && a.createdAt.seconds ? a.createdAt.seconds : 0;
+        const tb = b.createdAt && b.createdAt.seconds ? b.createdAt.seconds : 0;
+        return tb - ta;
+      });
+      const wrap = $('reqList');
+      if (!list.length) { wrap.innerHTML = ''; $('reqEmpty').hidden = false; return; }
+      $('reqEmpty').hidden = true;
+      wrap.innerHTML = list.map(function (rq) {
+        const cls = rq.status === 'approved' ? 'approved' : (rq.status === 'rejected' ? 'rejected' : 'pending');
+        const label = rq.status.charAt(0).toUpperCase() + rq.status.slice(1);
+        return '<div class="white-card req-card">' +
+          '<div class="req-ico"><i class="fas fa-indian-rupee-sign"></i></div>' +
+          '<div class="req-info"><b>\u20B9' + fmt(rq.amount) + '</b><span>' + esc(fmtDate(rq.createdAt)) + '</span>' +
+          (rq.status === 'rejected' && rq.rejectionReason ? '<span class="rej-reason">Reason: ' + esc(rq.rejectionReason) + '</span>' : '') +
+          '</div>' +
+          '<div class="req-side"><div class="req-amt">Top-up</div>' +
+          '<span class="status-badge ' + cls + '"><i class="fas fa-circle" style="font-size:5px"></i>' + label + '</span></div>' +
+          '</div>';
+      }).join('');
+    }
+
+    const TX_META = {
+      topup: { icon: 'fas fa-arrow-down', label: 'Wallet Top-up' },
+      booking_fee: { icon: 'fas fa-calendar-check', label: 'Booking Fee' },
+      refund: { icon: 'fas fa-rotate-left', label: 'Refund' },
+      referral_reward: { icon: 'fas fa-gift', label: 'Referral Reward' },
+      welcome_bonus: { icon: 'fas fa-award', label: 'Welcome Bonus' },
+      cancellation_received: { icon: 'fas fa-hand-holding-dollar', label: 'Cancellation Credit' },
+      plan_purchase: { icon: 'fas fa-crown', label: 'Plan Purchase' }
+    };
+    function renderTransactions(list) {
+      list.sort(function (a, b) {
+        const ta = a.createdAt && a.createdAt.seconds ? a.createdAt.seconds : 0;
+        const tb = b.createdAt && b.createdAt.seconds ? b.createdAt.seconds : 0;
+        return tb - ta;
+      });
+      const wrap = $('txList');
+      if (!list.length) { wrap.innerHTML = ''; $('txEmpty').hidden = false; return; }
+      $('txEmpty').hidden = true;
+      wrap.innerHTML = list.map(function (tx) {
+        const meta = TX_META[tx.category] || { icon: 'fas fa-receipt', label: tx.category || 'Transaction' };
+        const credit = tx.type === 'credit';
+        return '<div class="white-card tx-card">' +
+          '<div class="tx-ico ' + (credit ? 'credit' : 'debit') + '"><i class="' + meta.icon + '"></i></div>' +
+          '<div class="tx-info"><b>' + esc(meta.label) + '</b><span>' + esc(fmtDate(tx.createdAt)) + '</span></div>' +
+          '<div class="tx-amt ' + (credit ? 'credit' : 'debit') + '">' + (credit ? '+' : '-') + '\u20B9' + fmt(tx.amount) + '</div>' +
+          '</div>';
+      }).join('');
+    }
+
+    /* ---------------- service worker ---------------- */
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/service-worker.js');
+    }
+  </script>
+</body>
+</html>

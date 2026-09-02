@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="description" content="How Wedbook protects and handles your personal data."/>
+  <title>Privacy Policy - Wedbook</title>
+
+  <link rel="manifest" href="/manifest.json"/>
+  <meta name="theme-color" content="#FF69B4"/>
+  <link rel="apple-touch-icon" href="/icons/icon-192.png"/>
+
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet"/>
+
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root{--primary:#FFB6C1;--secondary:#FF69B4;--accent:#FF6B81;--bg:#FFFFFF;--card-bg:#FFFFFF;--page-bg:#FFF5F7;--text-dark:#333333;--text-light:#666666;--text-muted:#999999;--success:#4CAF50;--error:#F44336;--warning:#FF9800;--info:#2196F3;--border:#F0F0F0;--skeleton-bg:#F0F0F0;--skeleton-shine:#E0E0E0}
+    *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    [hidden]{display:none !important}
+    body{min-height:100vh;background:var(--page-bg);color:var(--text-dark);font-family:'Open Sans',sans-serif;padding-bottom:80px;padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+    #offlineBanner{position:fixed;top:0;left:0;right:0;z-index:999;background:var(--error);color:#fff;font-size:13px;font-weight:600;text-align:center;padding:10px 16px;transform:translateY(-110%);transition:transform .3s ease}
+    #offlineBanner.show{transform:translateY(0)}
+    #offlineBanner.online{background:var(--success)}
+    .header{position:sticky;top:0;z-index:100;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+    .header-inner{max-width:500px;margin:0 auto;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+    .header .logo{font-family:'Poppins',sans-serif;font-weight:700;font-size:20px;letter-spacing:.4px;text-decoration:none}
+    .header .logo .wed{color:#FF69B4}
+    .header .logo .book{color:#333333}
+    .bell-wrap{position:relative;display:inline-flex;width:40px;height:40px}
+    .bell-wrap a{display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;color:#333333;transition:all .3s ease}
+    .bell-wrap a:hover{background:#FFF0F5;color:#FF69B4}
+    .bell-wrap i{font-size:19px}
+    .badge{position:absolute;top:-1px;right:-3px;background:#FF69B4;color:#fff;font-size:10px;font-weight:600;min-width:16px;height:16px;border-radius:8px;display:none;align-items:center;justify-content:center;padding:0 4px;border:2px solid #fff}
+    .page{max-width:500px;margin:0 auto;padding:16px 20px 40px}
+    .sub-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+    .back-btn{width:38px;height:38px;border-radius:50%;border:none;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.06);color:#333;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .3s ease;flex-shrink:0}
+    .back-btn:hover{color:#FF69B4}
+    .sub-title{font-family:'Poppins',sans-serif;font-weight:600;font-size:18px;flex:1}
+    .sub-title i{color:#FF69B4;font-size:16px;margin-right:6px}
+    .skeleton{background:var(--skeleton-bg);position:relative;overflow:hidden;border-radius:8px}
+    .skeleton::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);animation:shimmer 1.3s infinite}
+    @keyframes shimmer{100%{transform:translateX(100%)}}
+    .white-card{background:var(--card-bg);border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06);padding:20px}
+    /* admin-authored HTML content base styles */
+    .static-content{font-size:14px;color:var(--text-light);line-height:1.75}
+    .static-content h1,.static-content h2,.static-content h3{font-family:'Poppins',sans-serif;font-weight:600;color:var(--text-dark);margin:18px 0 8px}
+    .static-content h1{font-size:20px}
+    .static-content h2{font-size:17px}
+    .static-content h3{font-size:15px}
+    .static-content p{margin:8px 0}
+    .static-content ul,.static-content ol{margin:8px 0 8px 20px}
+    .static-content li{margin:4px 0}
+    .static-content a{color:#FF69B4}
+    .static-content img{max-width:100%;border-radius:10px;margin:10px 0}
+    .static-content b,.static-content strong{color:var(--text-dark)}
+    .empty{padding:40px 20px;text-align:center}
+    .empty i{font-size:36px;color:#CCCCCC}
+    .empty h3{font-family:'Poppins',sans-serif;font-weight:600;font-size:15px;margin-top:12px}
+    .empty p{font-size:13px;color:var(--text-muted);margin-top:4px}
+    .error-card{padding:28px 20px;text-align:center}
+    .error-card i{font-size:34px;color:var(--error)}
+    .error-card h3{font-family:'Poppins',sans-serif;font-weight:600;font-size:16px;margin-top:12px}
+    .error-card p{font-size:13px;color:var(--text-light);margin-top:6px}
+    .retry-btn{margin-top:16px;height:44px;padding:0 24px;border-radius:25px;border:none;background:#FF69B4;color:#fff;font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;cursor:pointer}
+    .bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:500px;height:60px;background:#fff;border-top:1px solid #F0F0F0;display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
+    .nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;color:#999;font-size:11px;font-family:'Open Sans',sans-serif;transition:color .3s ease;cursor:pointer}
+    .nav-item i{font-size:20px}
+    .nav-item.active{color:#FF69B4}
+    .nav-icon-wrap{position:relative;display:inline-flex}
+    .nav-badge{position:absolute;top:-7px;right:-13px;background:#FF69B4;color:#fff;font-size:10px;font-weight:600;min-width:16px;height:16px;border-radius:8px;display:none;align-items:center;justify-content:center;padding:0 4px;border:2px solid #fff}
+    #toastContainer{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);z-index:1600;display:flex;flex-direction:column;gap:8px;width:min(92vw,360px);pointer-events:none}
+    .toast{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:12px;color:#fff;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.15);animation:toastIn .3s ease}
+    .toast.success{background:var(--success)}
+    .toast.error{background:var(--error)}
+    .toast.warning{background:var(--warning)}
+    .toast.info{background:var(--info)}
+    .toast.hide{opacity:0;transform:translateY(8px);transition:all .3s ease}
+    @keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+    .maintenance-overlay{position:fixed;inset:0;background:var(--page-bg);z-index:2000;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px}
+    .maintenance-overlay.show{display:flex}
+    .maintenance-overlay .maint-icon{font-size:46px;color:#FF69B4;margin-bottom:18px;animation:maintSpin 3s linear infinite}
+    @keyframes maintSpin{100%{transform:rotate(360deg)}}
+    .maintenance-overlay h2{font-family:'Poppins',sans-serif;font-weight:600;font-size:20px}
+    .maintenance-overlay p{font-size:14px;color:var(--text-light);margin-top:10px;max-width:340px;line-height:1.6}
+    .maintenance-overlay .maint-contact{font-size:12px;color:var(--text-muted)}
+  </style>
+</head>
+<body>
+  <div id="offlineBanner" role="alert">You are offline</div>
+  <div id="maintenanceOverlay" class="maintenance-overlay">
+    <i class="fas fa-screwdriver-wrench maint-icon"></i>
+    <h2>We'll Be Right Back</h2>
+    <p id="maintMessage">We are performing scheduled maintenance. Please check back soon.</p>
+    <p class="maint-contact" id="maintContact"></p>
+  </div>
+
+  <header class="header">
+    <div class="header-inner">
+      <a class="logo" href="index.html" aria-label="Wedbook home"><span class="wed">Wed</span><span class="book">book</span></a>
+      <div class="bell-wrap">
+        <a href="notifications.html" aria-label="Notifications"><i class="fas fa-bell"></i></a>
+        <span class="badge" id="bellBadge">0</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <div class="sub-head">
+      <button type="button" class="back-btn" id="backBtn" aria-label="Back"><i class="fas fa-arrow-left"></i></button>
+      <h1 class="sub-title"><i class="fas fa-shield-halved"></i>Privacy Policy</h1>
+    </div>
+
+    <div id="skeletonView">
+      <div class="skeleton" style="height:20px;width:40%"></div>
+      <div class="skeleton" style="height:14px;margin-top:14px"></div>
+      <div class="skeleton" style="height:14px;margin-top:10px"></div>
+      <div class="skeleton" style="height:14px;margin-top:10px;width:80%"></div>
+      <div class="skeleton" style="height:14px;margin-top:10px;width:60%"></div>
+    </div>
+
+    <div id="errorView" hidden>
+      <div class="white-card error-card">
+        <i class="fas fa-circle-exclamation"></i>
+        <h3>Something went wrong</h3>
+        <p id="errorMsg">Please check your connection and try again.</p>
+        <button type="button" class="retry-btn" id="retryBtn"><i class="fas fa-rotate-right"></i> Retry</button>
+      </div>
+    </div>
+
+    <div class="white-card" id="contentCard" hidden>
+      <div class="static-content" id="pageContent"></div>
+    </div>
+
+    <div id="emptyState" class="white-card empty" hidden>
+      <i class="fas fa-shield-halved"></i>
+      <h3>Content coming soon</h3>
+      <p>This page is being updated. Please check back later.</p>
+    </div>
+  </main>
+
+  <nav class="bottom-nav">
+    <a class="nav-item" href="index.html"><i class="fas fa-house"></i><span>Home</span></a>
+    <a class="nav-item" href="search.html"><i class="fas fa-magnifying-glass"></i><span>Search</span></a>
+    <a class="nav-item" href="bookings.html"><i class="fas fa-calendar-check"></i><span>Bookings</span></a>
+    <a class="nav-item" href="wishlist.html" id="navWishlist">
+      <span class="nav-icon-wrap"><i class="fas fa-heart"></i><span class="nav-badge" id="wNavBadge">0</span></span>
+      <span>Wishlist</span>
+    </a>
+    <a class="nav-item" href="profile.html"><i class="fas fa-user"></i><span>Profile</span></a>
+  </nav>
+
+  <div id="toastContainer" aria-live="polite"></div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVdJhnLb7N_8UknVR_KHHqfqbCnZBr2a8",
+      authDomain: "wedbook-6b423.firebaseapp.com",
+      projectId: "wedbook-6b423",
+      storageBucket: "wedbook-6b423.firebasestorage.app",
+      messagingSenderId: "538489432314",
+      appId: "1:538489432314:web:7aa9fee5b60ee267704143"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db   = firebase.firestore();
+    const auth = firebase.auth();
+
+    const PAGE_KEY = 'privacy';
+    let currentUser = null;
+    const listeners = [];
+
+    const $ = function (id) { return document.getElementById(id); };
+
+    const toastContainer = $('toastContainer');
+    const TOAST_ICONS = { success:'fas fa-circle-check', error:'fas fa-circle-xmark', warning:'fas fa-triangle-exclamation', info:'fas fa-circle-info' };
+    function showToast(message, type) {
+      type = TOAST_ICONS[type] ? type : 'info';
+      const t = document.createElement('div');
+      t.className = 'toast ' + type;
+      t.setAttribute('role', 'status');
+      const ic = document.createElement('i'); ic.className = TOAST_ICONS[type];
+      const tx = document.createElement('span'); tx.textContent = message;
+      t.appendChild(ic); t.appendChild(tx); toastContainer.appendChild(t);
+      setTimeout(function () { t.classList.add('hide'); setTimeout(function () { t.remove(); }, 300); }, 3000);
+    }
+
+    const offlineBanner = $('offlineBanner');
+    let bannerTimer = null;
+    function setNetBanner(online) {
+      clearTimeout(bannerTimer);
+      if (online) {
+        offlineBanner.textContent = 'Back online!';
+        offlineBanner.classList.add('online'); offlineBanner.classList.add('show');
+        bannerTimer = setTimeout(function () { offlineBanner.classList.remove('show'); offlineBanner.classList.remove('online'); }, 2500);
+      } else {
+        offlineBanner.textContent = 'You are offline';
+        offlineBanner.classList.remove('online'); offlineBanner.classList.add('show');
+      }
+    }
+    window.addEventListener('offline', function () { setNetBanner(false); });
+    window.addEventListener('online', function () { setNetBanner(true); });
+    if (!navigator.onLine) { setNetBanner(false); }
+
+    const SETTINGS_TTL = 30 * 60 * 1000;
+    function readCachedSettings() {
+      try {
+        const raw = localStorage.getItem('platformSettings');
+        if (!raw) { return null; }
+        const obj = JSON.parse(raw);
+        if (obj && obj.savedAt && (Date.now() - obj.savedAt) < SETTINGS_TTL) { return obj.data; }
+        return null;
+      } catch (e) { return null; }
+    }
+    async function getPlatformSettings(force) {
+      const cached = force ? null : readCachedSettings();
+      if (cached) { return cached; }
+      const snap = await db.collection('settings').doc('platform').get();
+      const data = snap.exists ? snap.data() : {};
+      try { localStorage.setItem('platformSettings', JSON.stringify({ savedAt: Date.now(), data: data })); } catch (e) {}
+      return data;
+    }
+    function showMaintenance(s) {
+      $('maintMessage').textContent = s.maintenanceMessage || 'We are performing scheduled maintenance. Please check back soon.';
+      let c = '';
+      if (s.contactEmail) { c += s.contactEmail; }
+      if (s.contactPhone) { c += (c ? '  |  ' : '') + s.contactPhone; }
+      $('maintContact').textContent = c;
+      $('maintenanceOverlay').classList.add('show');
+    }
+    async function checkMaintenance() {
+      try {
+        const s = await getPlatformSettings();
+        if (s && s.maintenanceMode) { showMaintenance(s); }
+      } catch (e) {}
+    }
+
+    function forceLogout() {
+      listeners.forEach(function (fn) { try { fn(); } catch (e) {} });
+      listeners.length = 0;
+      auth.signOut().then(function () {
+        try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
+        window.location.replace('login.html');
+      });
+    }
+    auth.onAuthStateChanged(async function (user) {
+      if (!user) { window.location.replace('login.html'); return; }
+      if (currentUser) { return; }
+      currentUser = user;
+      checkMaintenance();
+      try {
+        const snap = await db.collection('users').doc(user.uid).get();
+        if (!snap.exists) { window.location.replace('profile.html'); return; }
+        const data = snap.data();
+        if (data.isBlocked) { showToast('Your account has been blocked by the admin.', 'error'); setTimeout(forceLogout, 1200); return; }
+        if (!data.profileComplete) { window.location.replace('profile.html'); return; }
+        startBellListener();
+        await loadPage();
+      } catch (err) {
+        showError((err && err.message) ? err.message : 'Please check your connection and try again.');
+      }
+    });
+
+    function showError(msg) {
+      $('skeletonView').hidden = true;
+      $('contentCard').hidden = true;
+      $('emptyState').hidden = true;
+      $('errorMsg').textContent = msg;
+      $('errorView').hidden = false;
+    }
+    $('retryBtn').addEventListener('click', function () {
+      $('errorView').hidden = true;
+      $('skeletonView').hidden = false;
+      loadPage();
+    });
+
+    function setBadge(el, n) {
+      if (!el) { return; }
+      if (n > 0) { el.textContent = n > 99 ? '99+' : String(n); el.style.display = 'flex'; }
+      else { el.style.display = 'none'; }
+    }
+    function startBellListener() {
+      const un = db.collection('notifications')
+        .where('recipientId', '==', currentUser.uid)
+        .where('recipientType', '==', 'user')
+        .where('isRead', '==', false)
+        .onSnapshot(function (snap) { setBadge($('bellBadge'), snap.size); }, function (err) {});
+      listeners.push(un);
+    }
+
+    /* content from /pages/{key} */
+    async function loadPage() {
+      const snap = await db.collection('pages').doc(PAGE_KEY).get();
+      $('skeletonView').hidden = true;
+      if (snap.exists && snap.data().content) {
+        $('pageContent').innerHTML = snap.data().content;
+        $('contentCard').hidden = false;
+      } else {
+        $('emptyState').hidden = false;
+      }
+    }
+
+    $('backBtn').addEventListener('click', function () {
+      if (window.history.length > 1) { window.history.back(); }
+      else { window.location.href = 'index.html'; }
+    });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/service-worker.js');
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="description" content="Book a wedding service on Wedbook - pick a date, time slot and confirm."/>
+  <title>Book Service - Wedbook</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="/manifest.json"/>
+  <meta name="theme-color" content="#FF69B4"/>
+  <link rel="apple-touch-icon" href="/icons/icon-192.png"/>
+
+  <!-- Font Awesome 6.5 Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+  <!-- Google Fonts: Poppins + Open Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet"/>
+
+  <!-- Firebase compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root{
+      --primary:#FFB6C1;--secondary:#FF69B4;--accent:#FF6B81;--bg:#FFFFFF;
+      --card-bg:#FFFFFF;--page-bg:#FFF5F7;--text-dark:#333333;--text-light:#666666;
+      --text-muted:#999999;--success:#4CAF50;--error:#F44336;--warning:#FF9800;
+      --info:#2196F3;--border:#F0F0F0;--skeleton-bg:#F0F0F0;--skeleton-shine:#E0E0E0;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    [hidden]{display:none !important}
+    body{min-height:100vh;background:var(--page-bg);color:var(--text-dark);font-family:'Open Sans',sans-serif;padding-bottom:80px;padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+
+    #offlineBanner{position:fixed;top:0;left:0;right:0;z-index:999;background:var(--error);color:#fff;font-size:13px;font-weight:600;text-align:center;padding:10px 16px;transform:translateY(-110%);transition:transform .3s ease}
+    #offlineBanner.show{transform:translateY(0)}
+    #offlineBanner.online{background:var(--success)}
+
+    .header{position:sticky;top:0;z-index:100;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+    .header-inner{max-width:500px;margin:0 auto;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+    .header .logo{font-family:'Poppins',sans-serif;font-weight:700;font-size:20px;letter-spacing:.4px;text-decoration:none}
+    .header .logo .wed{color:#FF69B4}
+    .header .logo .book{color:#333333}
+    .bell-wrap{position:relative;display:inline-flex;width:40px;height:40px}
+    .bell-wrap a{display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;color:#333333;transition:all .3s ease}
+    .bell-wrap a:hover{background:#FFF0F5;color:#FF69B4}
+    .bell-wrap i{font-size:19px}
+    .badge{position:absolute;top:-1px;right:-3px;background:#FF69B4;color:#fff;font-size:10px;font-weight:600;min-width:16px;height:16px;border-radius:8px;display:none;align-items:center;justify-content:center;padding:0 4px;border:2px solid #fff}
+
+    .page{max-width:500px;margin:0 auto;padding:16px 20px 40px}
+    .skeleton{background:var(--skeleton-bg);position:relative;overflow:hidden;border-radius:8px}
+    .skeleton::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);animation:shimmer 1.3s infinite}
+    @keyframes shimmer{100%{transform:translateX(100%)}}
+    .white-card{background:var(--card-bg);border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06);padding:16px;margin-bottom:14px}
+
+    .sec-title{font-family:'Poppins',sans-serif;font-weight:600;font-size:15px;display:flex;align-items:center;gap:8px;margin-bottom:12px}
+    .sec-title i{color:#FF69B4;font-size:14px}
+
+    /* service summary strip */
+    .svc-strip{display:flex;gap:12px;align-items:center}
+    .svc-strip img{width:64px;height:84px;object-fit:cover;border-radius:10px;background:var(--skeleton-bg);flex-shrink:0}
+    .svc-strip .ss-ph{width:64px;height:84px;border-radius:10px;background:#FFF0F5;color:#FF69B4;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+    .svc-strip .sinfo{flex:1;min-width:0}
+    .svc-strip .sinfo b{font-family:'Poppins',sans-serif;font-size:15px;font-weight:600;display:block;line-height:1.3}
+    .svc-strip .sinfo span{font-size:12px;color:var(--text-muted);display:block;margin-top:4px}
+
+    /* calendar */
+    .cal-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+    .cal-nav button{width:38px;height:38px;border-radius:50%;border:1.5px solid var(--border);background:#fff;color:#333;font-size:13px;cursor:pointer;transition:all .3s ease;display:flex;align-items:center;justify-content:center}
+    .cal-nav button:hover:not(:disabled){border-color:#FF69B4;color:#FF69B4}
+    .cal-nav button:disabled{opacity:.35;cursor:default}
+    .cal-nav .cal-month{font-family:'Poppins',sans-serif;font-weight:600;font-size:15px}
+    .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+    .cal-dow{text-align:center;font-size:11px;font-weight:600;color:var(--text-muted);padding:6px 0}
+    .cal-day{
+      position:relative;height:42px;border:none;background:#F9F9F9;border-radius:10px;
+      font-family:'Open Sans',sans-serif;font-size:14px;color:var(--text-dark);cursor:pointer;
+      transition:all .2s ease;
+    }
+    .cal-day:hover:not(:disabled){background:#FFF0F5}
+    .cal-day:disabled{cursor:default}
+    .cal-day.past{color:#CCCCCC;background:#FAFAFA;cursor:default}
+    .cal-day.unavail{background:#FFEBEE;color:#F44336;cursor:not-allowed}
+    .cal-day.selected{background:#FF69B4;color:#fff;font-weight:600;box-shadow:0 4px 10px rgba(255,105,180,.35)}
+    .cal-day .dot{
+      position:absolute;bottom:6px;left:50%;transform:translateX(-50%);
+      width:5px;height:5px;border-radius:50%;background:#2196F3;
+    }
+    .cal-day.selected .dot{background:#fff}
+    .cal-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;font-size:11px;color:var(--text-muted)}
+    .cal-legend span{display:flex;align-items:center;gap:5px}
+    .lg{width:10px;height:10px;border-radius:3px;display:inline-block}
+    .lg-pink{background:#FF69B4}
+    .lg-red{background:#FFEBEE;border:1px solid #F44336}
+    .lg-blue{background:#2196F3;border-radius:50%}
+    .lg-grey{background:#E0E0E0}
+
+    /* time slots */
+    .slot-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+    .slot-btn{
+      display:flex;align-items:center;gap:10px;height:52px;padding:0 14px;border-radius:12px;
+      border:1.5px solid var(--border);background:#fff;font-family:'Poppins',sans-serif;
+      font-weight:500;font-size:14px;color:var(--text-dark);cursor:pointer;transition:all .3s ease;
+    }
+    .slot-btn i{color:#FF9800;font-size:15px}
+    .slot-btn.active{border-color:#FF69B4;background:#FFF0F5;color:#FF69B4}
+    .slot-btn:active{transform:scale(.98)}
+
+    /* summary */
+    .sum-row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;font-size:14px}
+    .sum-row span{color:var(--text-light)}
+    .sum-row b{font-family:'Poppins',sans-serif;font-weight:600}
+    .sum-divider{height:1px;background:var(--border);margin:6px 0}
+    .sum-total b{font-size:16px;color:#FF69B4}
+    .insufficient{
+      margin-top:12px;background:#FFF3E0;border:1px solid #FFE0B2;border-radius:12px;
+      padding:12px 14px;font-size:13px;color:#E65100;display:flex;align-items:center;gap:10px;
+    }
+    .insufficient i{font-size:16px}
+    .add-money-btn{
+      margin-top:10px;width:100%;height:44px;border-radius:25px;border:none;background:#FF9800;color:#fff;
+      font-family:'Poppins',sans-serif;font-weight:600;font-size:14px;cursor:pointer;text-decoration:none;
+      display:flex;align-items:center;justify-content:center;gap:8px;transition:all .3s ease;
+    }
+
+    .primary-btn{width:100%;height:48px;border-radius:25px;border:none;background:#FF69B4;color:#fff;font-family:'Poppins',sans-serif;font-weight:600;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 6px 16px rgba(255,105,180,.3);transition:all .3s ease;margin-top:16px}
+    .primary-btn:hover{filter:brightness(.96)}
+    .primary-btn:active{transform:scale(.98)}
+    .primary-btn[disabled]{opacity:.5;pointer-events:none;box-shadow:none}
+
+    .error-card{padding:28px 20px;text-align:center}
+    .error-card i{font-size:34px;color:var(--error)}
+    .error-card h3{font-family:'Poppins',sans-serif;font-weight:600;font-size:16px;margin-top:12px}
+    .error-card p{font-size:13px;color:var(--text-light);margin-top:6px}
+    .retry-btn{margin-top:16px;height:44px;padding:0 24px;border-radius:25px;border:none;background:#FF69B4;color:#fff;font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px;transition:all .3s ease}
+
+    .bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:500px;height:60px;background:#fff;border-top:1px solid #F0F0F0;display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
+    .nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;color:#999;font-size:11px;font-family:'Open Sans',sans-serif;transition:color .3s ease;cursor:pointer}
+    .nav-item i{font-size:20px}
+    .nav-item.active{color:#FF69B4}
+    .nav-icon-wrap{position:relative;display:inline-flex}
+    .nav-badge{position:absolute;top:-7px;right:-13px;background:#FF69B4;color:#fff;font-size:10px;font-weight:600;min-width:16px;height:16px;border-radius:8px;display:none;align-items:center;justify-content:center;padding:0 4px;border:2px solid #fff}
+
+    #toastContainer{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);z-index:1600;display:flex;flex-direction:column;gap:8px;width:min(92vw,360px);pointer-events:none}
+    .toast{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:12px;color:#fff;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.15);animation:toastIn .3s ease}
+    .toast.success{background:var(--success)}
+    .toast.error{background:var(--error)}
+    .toast.warning{background:var(--warning)}
+    .toast.info{background:var(--info)}
+    .toast.hide{opacity:0;transform:translateY(8px);transition:all .3s ease}
+    @keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+    .maintenance-overlay{position:fixed;inset:0;background:var(--page-bg);z-index:2000;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px}
+    .maintenance-overlay.show{display:flex}
+    .maintenance-overlay .maint-icon{font-size:46px;color:#FF69B4;margin-bottom:18px;animation:maintSpin 3s linear infinite}
+    @keyframes maintSpin{100%{transform:rotate(360deg)}}
+    .maintenance-overlay h2{font-family:'Poppins',sans-serif;font-weight:600;font-size:20px}
+    .maintenance-overlay p{font-size:14px;color:var(--text-light);margin-top:10px;max-width:340px;line-height:1.6}
+    .maintenance-overlay .maint-contact{font-size:12px;color:var(--text-muted)}
+  </style>
+</head>
+<body>
+  <div id="offlineBanner" role="alert">You are offline</div>
+
+  <div id="maintenanceOverlay" class="maintenance-overlay">
+    <i class="fas fa-screwdriver-wrench maint-icon"></i>
+    <h2>We'll Be Right Back</h2>
+    <p id="maintMessage">We are performing scheduled maintenance. Please check back soon.</p>
+    <p class="maint-contact" id="maintContact"></p>
+  </div>
+
+  <header class="header">
+    <div class="header-inner">
+      <a class="logo" href="index.html" aria-label="Wedbook home"><span class="wed">Wed</span><span class="book">book</span></a>
+      <div class="bell-wrap">
+        <a href="notifications.html" aria-label="Notifications"><i class="fas fa-bell"></i></a>
+        <span class="badge" id="bellBadge">0</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <div id="skeletonView">
+      <div class="skeleton" style="height:110px;border-radius:12px"></div>
+      <div class="skeleton" style="height:300px;border-radius:12px;margin-top:14px"></div>
+      <div class="skeleton" style="height:120px;border-radius:12px;margin-top:14px"></div>
+    </div>
+
+    <div id="errorView" hidden>
+      <div class="white-card error-card">
+        <i class="fas fa-circle-exclamation"></i>
+        <h3>Cannot start booking</h3>
+        <p id="errorMsg">This service may not be available. Please go back and try again.</p>
+        <a class="retry-btn" href="index.html"><i class="fas fa-house"></i> Back to Home</a>
+      </div>
+    </div>
+
+    <div id="content" hidden>
+      <!-- service summary -->
+      <div class="white-card">
+        <div class="svc-strip" id="svcStrip"></div>
+      </div>
+
+      <!-- calendar -->
+      <div class="white-card">
+        <div class="sec-title"><i class="fas fa-calendar-days"></i> Select Date</div>
+        <div class="cal-nav">
+          <button type="button" id="calPrev" aria-label="Previous month"><i class="fas fa-chevron-left"></i></button>
+          <div class="cal-month" id="calMonthLabel">Month Year</div>
+          <button type="button" id="calNext" aria-label="Next month"><i class="fas fa-chevron-right"></i></button>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+        <div class="cal-legend">
+          <span><span class="lg lg-pink"></span> Selected</span>
+          <span><span class="lg lg-red"></span> Unavailable</span>
+          <span><span class="lg lg-blue"></span> Booked</span>
+          <span><span class="lg lg-grey"></span> Past</span>
+        </div>
+      </div>
+
+      <!-- time slots -->
+      <div class="white-card">
+        <div class="sec-title"><i class="fas fa-clock"></i> Select Time Slot</div>
+        <div class="slot-grid" id="slotGrid"></div>
+      </div>
+
+      <!-- summary -->
+      <div class="white-card">
+        <div class="sec-title"><i class="fas fa-receipt"></i> Booking Summary</div>
+        <div class="sum-row"><span>Service</span><b id="sumService">--</b></div>
+        <div class="sum-row"><span>Date</span><b id="sumDate">--</b></div>
+        <div class="sum-row"><span>Time Slot</span><b id="sumSlot">--</b></div>
+        <div class="sum-divider"></div>
+        <div class="sum-row"><span>Platform Fee</span><b id="sumFee">--</b></div>
+        <div class="sum-row"><span>Wallet Balance</span><b id="sumBalance">--</b></div>
+        <div class="sum-row sum-total"><span>Balance After Booking</span><b id="sumAfter">--</b></div>
+
+        <div class="insufficient" id="insufficientBox" hidden>
+          <i class="fas fa-triangle-exclamation"></i>
+          <span>Insufficient wallet balance. Add money to confirm this booking.</span>
+        </div>
+        <a class="add-money-btn" id="addMoneyLink" href="wallet.html" hidden>
+          <i class="fas fa-wallet"></i> Add Money
+        </a>
+
+        <button type="button" class="primary-btn" id="confirmBtn" disabled>
+          <i class="fas fa-circle-check"></i> Confirm Booking
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <nav class="bottom-nav">
+    <a class="nav-item" href="index.html"><i class="fas fa-house"></i><span>Home</span></a>
+    <a class="nav-item" href="search.html"><i class="fas fa-magnifying-glass"></i><span>Search</span></a>
+    <a class="nav-item" href="bookings.html"><i class="fas fa-calendar-check"></i><span>Bookings</span></a>
+    <a class="nav-item" href="wishlist.html" id="navWishlist">
+      <span class="nav-icon-wrap"><i class="fas fa-heart"></i><span class="nav-badge" id="wNavBadge">0</span></span>
+      <span>Wishlist</span>
+    </a>
+    <a class="nav-item" href="profile.html"><i class="fas fa-user"></i><span>Profile</span></a>
+  </nav>
+
+  <div id="toastContainer" aria-live="polite"></div>
+
+  <script>
+    /* ---------------- Firebase ---------------- */
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVdJhnLb7N_8UknVR_KHHqfqbCnZBr2a8",
+      authDomain: "wedbook-6b423.firebaseapp.com",
+      projectId: "wedbook-6b423",
+      storageBucket: "wedbook-6b423.firebasestorage.app",
+      messagingSenderId: "538489432314",
+      appId: "1:538489432314:web:7aa9fee5b60ee267704143"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db   = firebase.firestore();
+    const auth = firebase.auth();
+
+    /* ---------------- state ---------------- */
+    const serviceId = new URLSearchParams(window.location.search).get('serviceId');
+    const SLOTS = [
+      { id: 'morning', label: 'Morning', icon: 'fa-sun' },
+      { id: 'afternoon', label: 'Afternoon', icon: 'fa-cloud-sun' },
+      { id: 'evening', label: 'Evening', icon: 'fa-cloud' },
+      { id: 'night', label: 'Night', icon: 'fa-moon' }
+    ];
+    const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const CODE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+
+    let currentUser = null;
+    let userData = null;
+    let platformData = null;
+    let service = null;
+    let artist = null;
+    let platformFee = 0;
+    let unavailableMap = {};   /* date -> isUnavailable */
+    let bookedDates = new Set();
+    let selectedDate = null;
+    let selectedSlot = null;
+    let calYear = 0;
+    let calMonth = 0;
+    let confirming = false;
+    const listeners = [];
+
+    const $ = function (id) { return document.getElementById(id); };
+    function esc(s) {
+      return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function fmt(n) { return Number(n || 0).toLocaleString('en-IN'); }
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    function toISODate(y, m, d) { return y + '-' + pad2(m + 1) + '-' + pad2(d); }
+    function todayISO() {
+      const t = new Date();
+      return toISODate(t.getFullYear(), t.getMonth(), t.getDate());
+    }
+    function slotLabel(id) {
+      const s = SLOTS.filter(function (x) { return x.id === id; })[0];
+      return s ? s.label : id;
+    }
+    function prettyDate(iso) {
+      if (!iso) { return '--'; }
+      const parts = iso.split('-');
+      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    }
+    function makeBookingCode() {
+      let code = '';
+      for (let i = 0; i < 6; i++) { code += CODE_CHARS.charAt(Math.floor(Math.random() * CODE_CHARS.length)); }
+      return code;
+    }
+
+    /* ---------------- Toast ---------------- */
+    const toastContainer = $('toastContainer');
+    const TOAST_ICONS = { success:'fas fa-circle-check', error:'fas fa-circle-xmark', warning:'fas fa-triangle-exclamation', info:'fas fa-circle-info' };
+    function showToast(message, type) {
+      type = TOAST_ICONS[type] ? type : 'info';
+      const t = document.createElement('div');
+      t.className = 'toast ' + type;
+      t.setAttribute('role', 'status');
+      const ic = document.createElement('i'); ic.className = TOAST_ICONS[type];
+      const tx = document.createElement('span'); tx.textContent = message;
+      t.appendChild(ic); t.appendChild(tx); toastContainer.appendChild(t);
+      setTimeout(function () { t.classList.add('hide'); setTimeout(function () { t.remove(); }, 300); }, 3000);
+    }
+
+    /* ---------------- Offline / Online ---------------- */
+    const offlineBanner = $('offlineBanner');
+    let bannerTimer = null;
+    function setNetBanner(online) {
+      clearTimeout(bannerTimer);
+      if (online) {
+        offlineBanner.textContent = 'Back online!';
+        offlineBanner.classList.add('online'); offlineBanner.classList.add('show');
+        bannerTimer = setTimeout(function () { offlineBanner.classList.remove('show'); offlineBanner.classList.remove('online'); }, 2500);
+      } else {
+        offlineBanner.textContent = 'You are offline';
+        offlineBanner.classList.remove('online'); offlineBanner.classList.add('show');
+      }
+    }
+    window.addEventListener('offline', function () { setNetBanner(false); });
+    window.addEventListener('online', function () { setNetBanner(true); });
+    if (!navigator.onLine) { setNetBanner(false); }
+
+    /* ---------------- settings + maintenance ---------------- */
+    const SETTINGS_TTL = 30 * 60 * 1000;
+    function readCachedSettings() {
+      try {
+        const raw = localStorage.getItem('platformSettings');
+        if (!raw) { return null; }
+        const obj = JSON.parse(raw);
+        if (obj && obj.savedAt && (Date.now() - obj.savedAt) < SETTINGS_TTL) { return obj.data; }
+        return null;
+      } catch (e) { return null; }
+    }
+    async function getPlatformSettings(force) {
+      const cached = force ? null : readCachedSettings();
+      if (cached) { return cached; }
+      const snap = await db.collection('settings').doc('platform').get();
+      const data = snap.exists ? snap.data() : {};
+      try { localStorage.setItem('platformSettings', JSON.stringify({ savedAt: Date.now(), data: data })); } catch (e) {}
+      return data;
+    }
+    function showMaintenance(s) {
+      $('maintMessage').textContent = s.maintenanceMessage || 'We are performing scheduled maintenance. Please check back soon.';
+      let c = '';
+      if (s.contactEmail) { c += s.contactEmail; }
+      if (s.contactPhone) { c += (c ? '  |  ' : '') + s.contactPhone; }
+      $('maintContact').textContent = c;
+      $('maintenanceOverlay').classList.add('show');
+    }
+    async function checkMaintenance() {
+      try {
+        const s = await getPlatformSettings();
+        if (s && s.maintenanceMode) { showMaintenance(s); }
+      } catch (e) {}
+    }
+
+    /* ---------------- auth guard ---------------- */
+    function forceLogout() {
+      listeners.forEach(function (fn) { try { fn(); } catch (e) {} });
+      listeners.length = 0;
+      auth.signOut().then(function () {
+        try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
+        window.location.replace('login.html');
+      });
+    }
+    auth.onAuthStateChanged(async function (user) {
+      if (!user) { window.location.replace('login.html'); return; }
+      if (currentUser) { return; }
+      currentUser = user;
+      checkMaintenance();
+      try {
+        if (!serviceId) { throw new Error('No service selected. Please browse services and try again.'); }
+        const uSnap = await db.collection('users').doc(user.uid).get();
+        if (!uSnap.exists) { window.location.replace('profile.html'); return; }
+        userData = uSnap.data();
+        if (userData.isBlocked) { showToast('Your account has been blocked by the admin.', 'error'); setTimeout(forceLogout, 1200); return; }
+        if (!userData.profileComplete) { window.location.replace('profile.html'); return; }
+        startBellListener();
+        await loadPage();
+      } catch (err) {
+        showError((err && err.message) ? err.message : 'This service may not be available.');
+      }
+    });
+
+    function showError(msg) {
+      $('skeletonView').hidden = true;
+      $('content').hidden = true;
+      $('errorMsg').textContent = msg;
+      $('errorView').hidden = false;
+    }
+
+    /* ---------------- bell badge ---------------- */
+    let bellStarted = false;
+    function startBellListener() {
+      if (bellStarted) { return; }
+      bellStarted = true;
+      const un = db.collection('notifications')
+        .where('recipientId', '==', currentUser.uid)
+        .where('recipientType', '==', 'user')
+        .where('isRead', '==', false)
+        .onSnapshot(function (snap) { setBadge($('bellBadge'), snap.size); }, function (err) {});
+      listeners.push(un);
+    }
+    function setBadge(el, n) {
+      if (!el) { return; }
+      if (n > 0) { el.textContent = n > 99 ? '99+' : String(n); el.style.display = 'flex'; }
+      else { el.style.display = 'none'; }
+    }
+
+    /* ---------------- load ---------------- */
+    async function loadPage() {
+      const svcSnap = await db.collection('services').doc(serviceId).get();
+      if (!svcSnap.exists || svcSnap.data().isActive === false) {
+        throw new Error('This service is not available right now.');
+      }
+      service = svcSnap.data();
+      service.id = serviceId;
+
+      if (!platformData) {
+        try { platformData = await getPlatformSettings(); } catch (e) { platformData = {}; }
+      }
+      platformFee = Number(platformData.platformFee || 0);
+
+      const aSnap = await db.collection('artists').doc(service.artistId).get();
+      artist = aSnap.exists ? aSnap.data() : {};
+      artist.uid = service.artistId;
+
+      /* artist availability */
+      const avSnap = await db.collection('artists').doc(service.artistId).collection('availability').get();
+      unavailableMap = {};
+      avSnap.forEach(function (d) {
+        const data = d.data();
+        if (data.isUnavailable) { unavailableMap[d.id] = true; }
+      });
+
+      /* booked dates - only when artist blocks multiple bookings per day.
+         NOTE: under Section 6 rules customers cannot read other customers'
+         bookings, so a permission error is expected and handled gracefully. */
+      if (artist.allowMultipleBookings === false) {
+        try {
+          const bSnap = await db.collection('bookings')
+            .where('artistId', '==', service.artistId)
+            .where('status', 'in', ['pending', 'confirmed'])
+            .get();
+          bookedDates = new Set(bSnap.docs.map(function (d) { return d.data().bookingDate; }));
+        } catch (permErr) {
+          bookedDates = new Set();
+        }
+      }
+
+      renderServiceStrip();
+      renderSlots();
+      const now = new Date();
+      calYear = now.getFullYear();
+      calMonth = now.getMonth();
+      renderCalendar();
+      updateSummary();
+      $('skeletonView').hidden = true;
+      $('content').hidden = false;
+    }
+
+    function renderServiceStrip() {
+      const cover = (service.images && service.images.length) ? service.images[0].url : '';
+      const price = service.priceType === 'range'
+        ? ('\u20B9' + fmt(service.priceMin) + ' - \u20B9' + fmt(service.priceMax))
+        : ('\u20B9' + fmt(service.price));
+      $('svcStrip').innerHTML =
+        (cover ? '<img src="' + esc(cover) + '" alt=""/>' : '<div class="ss-ph"><i class="fas fa-camera"></i></div>') +
+        '<div class="sinfo"><b>' + esc(service.title) + '</b>' +
+        '<span>' + esc(service.artistName || '') + '</span>' +
+        '<span>' + esc(price) + '</span></div>';
+    }
+
+    function renderSlots() {
+      const grid = $('slotGrid');
+      grid.innerHTML = '';
+      SLOTS.forEach(function (s) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'slot-btn';
+        b.setAttribute('data-slot', s.id);
+        b.innerHTML = '<i class="fas ' + s.icon + '"></i>' + s.label;
+        b.addEventListener('click', function () {
+          selectedSlot = s.id;
+          grid.querySelectorAll('.slot-btn').forEach(function (x) { x.classList.remove('active'); });
+          b.classList.add('active');
+          updateSummary();
+        });
+        grid.appendChild(b);
+      });
+    }
+
+    /* ---------------- custom calendar (NOT native date picker) ---------------- */
+    function renderCalendar() {
+      const label = $('calMonthLabel');
+      const grid = $('calGrid');
+      label.textContent = MONTHS[calMonth] + ' ' + calYear;
+      grid.innerHTML = '';
+
+      ['S','M','T','W','T','F','S'].forEach(function (d) {
+        const el = document.createElement('div');
+        el.className = 'cal-dow';
+        el.textContent = d;
+        grid.appendChild(el);
+      });
+
+      const first = new Date(calYear, calMonth, 1);
+      const startDay = first.getDay();
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      const today = todayISO();
+      const maxMonth = new Date();
+      maxMonth.setFullYear(maxMonth.getFullYear() + 1);
+
+      for (let i = 0; i < startDay; i++) {
+        const blank = document.createElement('div');
+        grid.appendChild(blank);
+      }
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateStr = toISODate(calYear, calMonth, d);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cal-day';
+        btn.textContent = String(d);
+
+        const isPast = dateStr < today;
+        const isUnavail = !!unavailableMap[dateStr];
+        const isBooked = bookedDates.has(dateStr);
+
+        if (isPast) {
+          btn.classList.add('past');
+          btn.disabled = true;
+        } else if (isUnavail) {
+          btn.classList.add('unavail');
+          btn.disabled = true;
+        } else if (isBooked) {
+          btn.classList.add('booked');
+          btn.disabled = true;
+        } else if (dateStr === selectedDate) {
+          btn.classList.add('selected');
+        }
+        if (isBooked) {
+          const dot = document.createElement('span');
+          dot.className = 'dot';
+          btn.appendChild(dot);
+        }
+
+        btn.addEventListener('click', function () {
+          selectedDate = dateStr;
+          renderCalendar();
+          updateSummary();
+        });
+        grid.appendChild(btn);
+      }
+
+      /* nav limits: cannot go before current month or beyond +12 months */
+      const now = new Date();
+      const atEarliest = (calYear === now.getFullYear() && calMonth === now.getMonth());
+      const atLatest = (calYear === maxMonth.getFullYear() && calMonth === maxMonth.getMonth());
+      $('calPrev').disabled = atEarliest;
+      $('calNext').disabled = atLatest;
+    }
+
+    $('calPrev').addEventListener('click', function () {
+      calMonth--;
+      if (calMonth < 0) { calMonth = 11; calYear--; }
+      renderCalendar();
+    });
+    $('calNext').addEventListener('click', function () {
+      calMonth++;
+      if (calMonth > 11) { calMonth = 0; calYear++; }
+      renderCalendar();
+    });
+
+    /* ---------------- summary + wallet check ---------------- */
+    function updateSummary() {
+      const balance = Number(userData.walletBalance || 0);
+      const after = balance - platformFee;
+      const ok = balance >= platformFee;
+
+      $('sumService').textContent = service ? service.title : '--';
+      $('sumDate').textContent = selectedDate ? prettyDate(selectedDate) : '--';
+      $('sumSlot').textContent = selectedSlot ? slotLabel(selectedSlot) : '--';
+      $('sumFee').textContent = '\u20B9' + fmt(platformFee);
+      $('sumBalance').textContent = '\u20B9' + fmt(balance);
+      $('sumAfter').textContent = '\u20B9' + fmt(Math.max(0, after));
+
+      $('insufficientBox').hidden = ok;
+      $('addMoneyLink').hidden = ok;
+
+      const ready = !!selectedDate && !!selectedSlot && ok;
+      $('confirmBtn').disabled = !ready;
+    }
+
+    /* ---------------- confirm booking (ATOMIC transaction, Flow 5) ---------------- */
+    $('confirmBtn').addEventListener('click', async function () {
+      if (confirming) { return; }
+      if (!selectedDate || !selectedSlot) {
+        showToast('Please select a date and time slot', 'warning');
+        return;
+      }
+      confirming = true;
+      const btn = $('confirmBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Booking...';
+      try {
+        /* P2: booking creation is server-authoritative. The backend verifies the
+           token, reads the LIVE platform fee, verifies + debits the wallet, re-checks
+           slot/date availability, and writes booking + ledger + notification atomically.
+           No client financial value is sent or trusted. */
+        const u = auth.currentUser;
+        if (!u) { throw new Error('Please login again.'); }
+        const token = await u.getIdToken();
+        const requestId = (window.crypto && crypto.randomUUID)
+          ? crypto.randomUUID()
+          : ('bk_' + Date.now() + '_' + Math.random().toString(36).slice(2));
+
+        const res = await fetch('/.netlify/functions/booking', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+          body: JSON.stringify({
+            serviceId: serviceId,
+            bookingDate: selectedDate,
+            timeSlot: selectedSlot,
+            requestId: requestId
+          })
+        });
+        const data = await res.json().catch(function () { return {}; });
+        if (!res.ok || !data.ok) { throw new Error(data.error || 'Booking failed. Please try again.'); }
+
+        window.location.href = 'booking-success.html?id=' + data.bookingId;
+      } catch (err) {
+        showToast((err && err.message) ? err.message : 'Booking failed. Please try again.', 'error');
+        confirming = false;
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-circle-check"></i> Confirm Booking';
+      }
+    });
+
+    /* ---------------- service worker ---------------- */
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/service-worker.js');
+    }
+  </script>
+</body>
+</html>

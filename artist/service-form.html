@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="description" content="Add or edit a wedding service on Wedbook."/>
+  <title>Service Form - Wedbook Artist</title>
+
+  <link rel="manifest" href="/manifest.json"/>
+  <meta name="theme-color" content="#FF69B4"/>
+  <link rel="apple-touch-icon" href="/icons/icon-192.png"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet"/>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root{--primary:#FFB6C1;--secondary:#FF69B4;--accent:#FF6B81;--bg:#FFFFFF;--card-bg:#FFFFFF;--page-bg:#FFF5F7;--text-dark:#333333;--text-light:#666666;--text-muted:#999999;--success:#4CAF50;--error:#F44336;--warning:#FF9800;--info:#2196F3;--border:#F0F0F0;--skeleton-bg:#F0F0F0;--skeleton-shine:#E0E0E0}
+    *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    [hidden]{display:none !important}
+    body{min-height:100vh;background:var(--page-bg);color:var(--text-dark);font-family:'Open Sans',sans-serif;padding-bottom:80px;padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+    #offlineBanner{position:fixed;top:0;left:0;right:0;z-index:999;background:var(--error);color:#fff;font-size:13px;font-weight:600;text-align:center;padding:10px 16px;transform:translateY(-110%);transition:transform .3s ease}
+    #offlineBanner.show{transform:translateY(0)}
+    #offlineBanner.online{background:var(--success)}
+    .header{position:sticky;top:0;z-index:100;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+    .header-inner{max-width:500px;margin:0 auto;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+    .header .logo{font-family:'Poppins',sans-serif;font-weight:700;font-size:20px;letter-spacing:.4px;text-decoration:none}
+    .header .logo .wed{color:#333333}
+    .header .logo .book{color:#FF69B4}
+    .bell-wrap{position:relative;display:inline-flex;width:40px;height:40px}
+    .bell-wrap a{display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;color:#333333;transition:all .3s ease}
+    .bell-wrap a:hover{background:#FFF0F5;color:#FF69B4}
+    .bell-wrap i{font-size:19px}
+    .badge{position:absolute;top:-1px;right:-3px;background:#FF69B4;color:#fff;font-size:10px;font-weight:600;min-width:16px;height:16px;border-radius:8px;display:none;align-items:center;justify-content:center;padding:0 4px;border:2px solid #fff}
+    .page{max-width:500px;margin:0 auto;padding:16px 20px 40px}
+    .skeleton{background:var(--skeleton-bg);position:relative;overflow:hidden;border-radius:8px}
+    .skeleton::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);animation:shimmer 1.3s infinite}
+    @keyframes shimmer{100%{transform:translateX(100%)}}
+    .white-card{background:var(--card-bg);border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06);padding:18px 16px;margin-bottom:14px}
+    .form-title{font-family:'Poppins',sans-serif;font-weight:600;font-size:18px}
+    .form-sub{font-size:13px;color:var(--text-muted);margin-top:4px;margin-bottom:16px;line-height:1.5}
+
+    .field{margin-bottom:14px}
+    .field label{display:block;font-size:13px;font-weight:600;color:var(--text-light);margin-bottom:6px}
+    .field select,.field input,.field textarea{width:100%;height:48px;border:1.5px solid var(--border);border-radius:12px;padding:12px 14px;font-family:'Open Sans',sans-serif;font-size:15px;color:var(--text-dark);background:#fff;outline:none;transition:border .3s ease}
+    .field textarea{height:auto;min-height:110px;resize:vertical}
+    .field select:focus,.field input:focus,.field textarea:focus{border-color:#FF69B4}
+
+    .pt-toggle{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+    .pt-btn{height:48px;border-radius:12px;border:1.5px solid var(--border);background:#fff;font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;color:var(--text-light);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .3s ease}
+    .pt-btn i{font-size:13px}
+    .pt-btn.active{border-color:#FF69B4;background:#FFF0F5;color:#FF69B4}
+    .range-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+    /* image grid */
+    .img-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    .img-cell{position:relative;aspect-ratio:3/4;border-radius:12px;overflow:hidden;background:var(--skeleton-bg)}
+    .img-cell img{width:100%;height:100%;object-fit:cover;display:block}
+    .img-cell .rm{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;border:none;background:rgba(0,0,0,.55);color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+    .img-cell .ld{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.7);color:#FF69B4;font-size:18px}
+    .add-cell{aspect-ratio:3/4;border-radius:12px;border:1.5px dashed #FFB6C1;background:#FFF9FA;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#FF69B4;font-size:11px;font-family:'Poppins',sans-serif;font-weight:500;cursor:pointer}
+    .add-cell i{font-size:20px}
+    .img-hint{font-size:11px;color:var(--text-muted);margin-top:10px}
+
+    .primary-btn{width:100%;height:48px;border-radius:25px;border:none;background:#FF69B4;color:#fff;font-family:'Poppins',sans-serif;font-weight:600;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 6px 16px rgba(255,105,180,.3);transition:all .3s ease;margin-top:6px}
+    .primary-btn:hover{filter:brightness(.96)}
+    .primary-btn:active{transform:scale(.98)}
+    .primary-btn[disabled]{opacity:.6;pointer-events:none}
+    .ghost-btn{margin-top:10px;width:100%;height:44px;border-radius:25px;border:1.5px solid var(--border);background:#fff;color:var(--text-light);font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+
+    .error-card{padding:28px 20px;text-align:center}
+    .error-card i{font-size:34px;color:var(--error)}
+    .error-card h3{font-family:'Poppins',sans-serif;font-weight:600;font-size:16px;margin-top:12px}
+    .error-card p{font-size:13px;color:var(--text-light);margin-top:6px}
+    .retry-btn{margin-top:16px;height:44px;padding:0 24px;border-radius:25px;border:none;background:#FF69B4;color:#fff;font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+    .bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:500px;height:60px;background:#fff;border-top:1px solid #F0F0F0;display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
+    .nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;color:#999999;font-size:11px;font-family:'Open Sans',sans-serif;transition:color .3s ease;cursor:pointer}
+    .nav-item i{font-size:20px}
+    .nav-item.active{color:#FF69B4}
+    #toastContainer{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);z-index:1600;display:flex;flex-direction:column;gap:8px;width:min(92vw,360px);pointer-events:none}
+    .toast{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:12px;color:#fff;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.15);animation:toastIn .3s ease}
+    .toast.success{background:var(--success)}
+    .toast.error{background:var(--error)}
+    .toast.warning{background:var(--warning)}
+    .toast.info{background:var(--info)}
+    .toast.hide{opacity:0;transform:translateY(8px);transition:all .3s ease}
+    @keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+    .maintenance-overlay{position:fixed;inset:0;background:var(--page-bg);z-index:2000;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px}
+    .maintenance-overlay.show{display:flex}
+    .maintenance-overlay .maint-icon{font-size:46px;color:#FF69B4;margin-bottom:18px;animation:maintSpin 3s linear infinite}
+    @keyframes maintSpin{100%{transform:rotate(360deg)}}
+    .maintenance-overlay h2{font-family:'Poppins',sans-serif;font-weight:600;font-size:20px}
+    .maintenance-overlay p{font-size:14px;color:var(--text-light);margin-top:10px;max-width:340px;line-height:1.6}
+    .maintenance-overlay .maint-contact{font-size:12px;color:var(--text-muted)}
+  </style>
+</head>
+<body>
+  <div id="offlineBanner" role="alert">You are offline</div>
+  <div id="maintenanceOverlay" class="maintenance-overlay">
+    <i class="fas fa-screwdriver-wrench maint-icon"></i>
+    <h2>We'll Be Right Back</h2>
+    <p id="maintMessage">We are performing scheduled maintenance. Please check back soon.</p>
+    <p class="maint-contact" id="maintContact"></p>
+  </div>
+
+  <header class="header">
+    <div class="header-inner">
+      <a class="logo" href="index.html" aria-label="Wedbook home"><span class="wed">Wed</span><span class="book">book</span></a>
+      <div class="bell-wrap">
+        <a href="notifications.html" aria-label="Notifications"><i class="fas fa-bell"></i></a>
+        <span class="badge" id="bellBadge">0</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <div id="skeletonView">
+      <div class="skeleton" style="height:420px;border-radius:12px"></div>
+    </div>
+
+    <div id="errorView" hidden>
+      <div class="white-card error-card">
+        <i class="fas fa-circle-exclamation"></i>
+        <h3>Cannot open the service form</h3>
+        <p id="errorMsg">Please go back and try again.</p>
+        <a class="retry-btn" href="services.html"><i class="fas fa-briefcase"></i> My Services</a>
+      </div>
+    </div>
+
+    <div id="content" hidden>
+      <form id="svcForm" class="white-card" autocomplete="off" novalidate>
+        <h1 class="form-title" id="formTitle">Add Service</h1>
+        <p class="form-sub" id="formSub">Showcase your work with great photos and clear pricing.</p>
+
+        <div class="field">
+          <label for="category">Category *</label>
+          <select id="category"></select>
+        </div>
+
+        <div class="field">
+          <label for="title">Service Title *</label>
+          <input type="text" id="title" maxlength="70" placeholder="e.g. Bridal Makeup Package"/>
+        </div>
+
+        <div class="field">
+          <label for="description">Description *</label>
+          <textarea id="description" maxlength="1000" placeholder="Describe what is included, duration, deliverables..."></textarea>
+        </div>
+
+        <label style="display:block;font-size:13px;font-weight:600;color:var(--text-light);margin-bottom:6px">Price Type *</label>
+        <div class="pt-toggle">
+          <button type="button" class="pt-btn active" id="ptFixed"><i class="fas fa-tag"></i> Fixed Price</button>
+          <button type="button" class="pt-btn" id="ptRange"><i class="fas fa-tags"></i> Price Range</button>
+        </div>
+
+        <div class="field" id="fixedWrap">
+          <label for="price">Price (\u20B9) *</label>
+          <input type="number" id="price" inputmode="numeric" min="0" placeholder="e.g. 15000"/>
+        </div>
+
+        <div id="rangeWrap" hidden>
+          <div class="range-grid">
+            <div class="field">
+              <label for="priceMin">Min Price (\u20B9) *</label>
+              <input type="number" id="priceMin" inputmode="numeric" min="0" placeholder="e.g. 10000"/>
+            </div>
+            <div class="field">
+              <label for="priceMax">Max Price (\u20B9) *</label>
+              <input type="number" id="priceMax" inputmode="numeric" min="0" placeholder="e.g. 25000"/>
+            </div>
+          </div>
+        </div>
+
+        <label style="display:block;font-size:13px;font-weight:600;color:var(--text-light);margin-bottom:8px">Photos (3 to 5) *</label>
+        <div class="img-grid" id="imgGrid"></div>
+        <label class="add-cell" id="addCell" for="imgInput">
+          <i class="fas fa-camera"></i> Add Photos
+          <input type="file" id="imgInput" accept="image/*" multiple style="display:none"/>
+        </label>
+        <p class="img-hint">Minimum 3 and maximum 5 images. First photo is the cover. Image files up to 15MB each.</p>
+
+        <button type="submit" class="primary-btn" id="saveBtn" style="margin-top:16px">
+          <i class="fas fa-check"></i> <span id="saveBtnText">Save Service</span>
+        </button>
+        <a class="ghost-btn" href="services.html"><i class="fas fa-arrow-left"></i> Back to Services</a>
+      </form>
+    </div>
+  </main>
+
+  <nav class="bottom-nav">
+    <a class="nav-item" href="index.html"><i class="fas fa-house"></i><span>Home</span></a>
+    <a class="nav-item active" href="services.html"><i class="fas fa-briefcase"></i><span>Services</span></a>
+    <a class="nav-item" href="bookings.html"><i class="fas fa-calendar-check"></i><span>Bookings</span></a>
+    <a class="nav-item" href="wallet.html"><i class="fas fa-wallet"></i><span>Wallet</span></a>
+    <a class="nav-item" href="profile.html"><i class="fas fa-user"></i><span>Profile</span></a>
+  </nav>
+
+  <div id="toastContainer" aria-live="polite"></div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVdJhnLb7N_8UknVR_KHHqfqbCnZBr2a8",
+      authDomain: "wedbook-6b423.firebaseapp.com",
+      projectId: "wedbook-6b423",
+      storageBucket: "wedbook-6b423.firebasestorage.app",
+      messagingSenderId: "538489432314",
+      appId: "1:538489432314:web:7aa9fee5b60ee267704143"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db   = firebase.firestore();
+    const auth = firebase.auth();
+
+    const serviceId = new URLSearchParams(window.location.search).get('id');
+    const MAX_IMG = 5;
+    const MIN_IMG = 3;
+
+    let currentUser = null;
+    let artistData = null;
+    let categories = [];
+    let images = [];            /* [{url, fileId, saved}] */
+    let removedFileIds = [];    /* previously-saved images removed on edit */
+    let priceType = 'fixed';
+    let existing = null;
+    let saving = false;
+    const listeners = [];
+    const ARTIST_CACHE_KEY = 'artistData';
+
+    const $ = function (id) { return document.getElementById(id); };
+    function fmt(n) { return Number(n || 0).toLocaleString('en-IN'); }
+
+    const toastContainer = $('toastContainer');
+    const TOAST_ICONS = { success:'fas fa-circle-check', error:'fas fa-circle-xmark', warning:'fas fa-triangle-exclamation', info:'fas fa-circle-info' };
+    function showToast(message, type) {
+      type = TOAST_ICONS[type] ? type : 'info';
+      const t = document.createElement('div');
+      t.className = 'toast ' + type;
+      t.setAttribute('role', 'status');
+      const ic = document.createElement('i'); ic.className = TOAST_ICONS[type];
+      const tx = document.createElement('span'); tx.textContent = message;
+      t.appendChild(ic); t.appendChild(tx); toastContainer.appendChild(t);
+      setTimeout(function () { t.classList.add('hide'); setTimeout(function () { t.remove(); }, 300); }, 3000);
+    }
+
+    const offlineBanner = $('offlineBanner');
+    let bannerTimer = null;
+    function setNetBanner(online) {
+      clearTimeout(bannerTimer);
+      if (online) {
+        offlineBanner.textContent = 'Back online!';
+        offlineBanner.classList.add('online'); offlineBanner.classList.add('show');
+        bannerTimer = setTimeout(function () { offlineBanner.classList.remove('show'); offlineBanner.classList.remove('online'); }, 2500);
+      } else {
+        offlineBanner.textContent = 'You are offline';
+        offlineBanner.classList.remove('online'); offlineBanner.classList.add('show');
+      }
+    }
+    window.addEventListener('offline', function () { setNetBanner(false); });
+    window.addEventListener('online', function () { setNetBanner(true); });
+    if (!navigator.onLine) { setNetBanner(false); }
+
+    const SETTINGS_TTL = 30 * 60 * 1000;
+    function readCachedSettings() {
+      try {
+        const raw = localStorage.getItem('platformSettings');
+        if (!raw) { return null; }
+        const obj = JSON.parse(raw);
+        if (obj && obj.savedAt && (Date.now() - obj.savedAt) < SETTINGS_TTL) { return obj.data; }
+        return null;
+      } catch (e) { return null; }
+    }
+    async function getPlatformSettings(force) {
+      const cached = force ? null : readCachedSettings();
+      if (cached) { return cached; }
+      const snap = await db.collection('settings').doc('platform').get();
+      const data = snap.exists ? snap.data() : {};
+      try { localStorage.setItem('platformSettings', JSON.stringify({ savedAt: Date.now(), data: data })); } catch (e) {}
+      return data;
+    }
+    function showMaintenance(s) {
+      $('maintMessage').textContent = s.maintenanceMessage || 'We are performing scheduled maintenance. Please check back soon.';
+      let c = '';
+      if (s.contactEmail) { c += s.contactEmail; }
+      if (s.contactPhone) { c += (c ? '  |  ' : '') + s.contactPhone; }
+      $('maintContact').textContent = c;
+      $('maintenanceOverlay').classList.add('show');
+    }
+    async function checkMaintenance() {
+      try {
+        const s = await getPlatformSettings();
+        if (s && s.maintenanceMode) { showMaintenance(s); }
+      } catch (e) {}
+    }
+
+    function clearArtistCache() { try { sessionStorage.removeItem(ARTIST_CACHE_KEY); } catch (e) {} }
+    function planStatus(a) {
+      if (!a || !a.hasPlan) { return { active: false, daysLeft: 0, expired: false }; }
+      if (a.planEndDate && a.planEndDate.seconds) {
+        const end = a.planEndDate.seconds * 1000;
+        if (end < Date.now()) { return { active: false, daysLeft: 0, expired: true }; }
+        return { active: true, daysLeft: Math.ceil((end - Date.now()) / 86400000), expired: false };
+      }
+      return { active: true, daysLeft: 0, expired: false };
+    }
+
+    function forceLogout() {
+      listeners.forEach(function (fn) { try { fn(); } catch (e) {} });
+      listeners.length = 0;
+      auth.signOut().then(function () {
+        try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
+        window.location.replace('login.html');
+      });
+    }
+
+    /* service-form.html always reads artist doc FRESH (Flow 11) */
+    auth.onAuthStateChanged(async function (user) {
+      if (!user) { window.location.replace('login.html'); return; }
+      if (currentUser) { return; }
+      currentUser = user;
+      checkMaintenance();
+      try {
+        const aSnap = await db.collection('artists').doc(user.uid).get();
+        artistData = aSnap.exists ? aSnap.data() : null;
+        try { sessionStorage.setItem(ARTIST_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), data: artistData })); } catch (e) {}
+        if (!artistData) { window.location.replace('login.html'); return; }
+        if (artistData.isBlocked) { showToast('Your account has been blocked by the admin.', 'error'); setTimeout(forceLogout, 1200); return; }
+        if (!artistData.profileComplete) { window.location.replace('profile.html'); return; }
+
+        const st = planStatus(artistData);
+        if (st.expired) {
+          await db.collection('artists').doc(user.uid).update({ hasPlan: false }).catch(function () {});
+          artistData.hasPlan = false;
+          clearArtistCache();
+          showToast('Your plan has expired. Please choose a new plan.', 'warning');
+          setTimeout(function () { window.location.replace('plans.html'); }, 1200);
+          return;
+        }
+        if (!st.active) { window.location.replace('plans.html'); return; }
+        if (st.daysLeft > 0 && st.daysLeft <= 7) {
+          showToast('Your plan expires in ' + st.daysLeft + ' day' + (st.daysLeft === 1 ? '' : 's') + '.', 'warning');
+        }
+
+        startBellListener();
+        await loadForm();
+      } catch (err) {
+        showError((err && err.message) ? err.message : 'Please go back and try again.');
+      }
+    });
+
+    function showError(msg) {
+      $('skeletonView').hidden = true;
+      $('content').hidden = true;
+      $('errorMsg').textContent = msg;
+      $('errorView').hidden = false;
+    }
+
+    function setBadge(el, n) {
+      if (!el) { return; }
+      if (n > 0) { el.textContent = n > 99 ? '99+' : String(n); el.style.display = 'flex'; }
+      else { el.style.display = 'none'; }
+    }
+    function startBellListener() {
+      const un = db.collection('notifications')
+        .where('recipientId', '==', currentUser.uid)
+        .where('recipientType', '==', 'artist')
+        .where('isRead', '==', false)
+        .onSnapshot(function (snap) { setBadge($('bellBadge'), snap.size); }, function (err) {});
+      listeners.push(un);
+    }
+
+    async function loadCategories() {
+      /* use the shared localStorage cache (10 min TTL) */
+      try {
+        const raw = localStorage.getItem('wedbook_categories');
+        if (raw) {
+          const obj = JSON.parse(raw);
+          if (obj && obj.savedAt && (Date.now() - obj.savedAt) < 10 * 60 * 1000 && Array.isArray(obj.data) && obj.data.length) {
+            return obj.data;
+          }
+        }
+      } catch (e) {}
+      const snap = await db.collection('categories').where('isActive', '==', true).limit(50).get();
+      const list = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+      list.sort(function (a, b) { return (a.sortOrder || 0) - (b.sortOrder || 0); });
+      try { localStorage.setItem('wedbook_categories', JSON.stringify({ savedAt: Date.now(), data: list })); } catch (e) {}
+      return list;
+    }
+
+    async function loadForm() {
+      categories = await loadCategories();
+      const sel = $('category');
+      sel.innerHTML = '<option value="">Select a category</option>' +
+        categories.map(function (c) {
+          return '<option value="' + c.id + '">' + c.name + '</option>';
+        }).join('');
+
+      if (serviceId) {
+        /* EDIT mode */
+        const sSnap = await db.collection('services').doc(serviceId).get();
+        if (!sSnap.exists || sSnap.data().artistId !== currentUser.uid) {
+          throw new Error('This service was not found or is not yours.');
+        }
+        existing = sSnap.data();
+        $('formTitle').textContent = 'Edit Service';
+        $('formSub').textContent = 'Update your service details and photos.';
+        $('saveBtnText').textContent = 'Save Changes';
+        sel.value = existing.categoryId || '';
+        $('title').value = existing.title || '';
+        $('description').value = existing.description || '';
+        setPriceType(existing.priceType === 'range' ? 'range' : 'fixed');
+        if (existing.priceType === 'range') {
+          $('priceMin').value = existing.priceMin || '';
+          $('priceMax').value = existing.priceMax || '';
+        } else {
+          $('price').value = existing.price || '';
+        }
+        images = (existing.images || []).map(function (img) {
+          return { url: img.url, fileId: img.fileId, saved: true };
+        });
+      } else {
+        /* CREATE mode: enforce plan service limit */
+        const cntSnap = await db.collection('services').where('artistId', '==', currentUser.uid).limit(100).get();
+        const pSnap = await db.collection('settings').doc('plans').get();
+        const pData = pSnap.exists ? pSnap.data() : {};
+        const type = String(artistData.planType || 'free');
+        let maxServices;
+        if (type === 'free') {
+          maxServices = (pData.freePlan && pData.freePlan.maxServices) ? pData.freePlan.maxServices : 1;
+        } else if (pData[type] && pData[type].maxServices) {
+          maxServices = pData[type].maxServices;
+        } else {
+          maxServices = { basic: 3, standard: 10, premium: 25 }[type] || 1;
+        }
+        if (cntSnap.size >= maxServices) {
+          throw new Error('Plan limit reached (' + maxServices + ' services). Please upgrade your plan first.');
+        }
+      }
+
+      renderImages();
+      $('skeletonView').hidden = true;
+      $('content').hidden = false;
+    }
+
+    /* ---------------- price type ---------------- */
+    function setPriceType(t) {
+      priceType = t;
+      $('ptFixed').classList.toggle('active', t === 'fixed');
+      $('ptRange').classList.toggle('active', t === 'range');
+      $('fixedWrap').hidden = t !== 'fixed';
+      $('rangeWrap').hidden = t !== 'range';
+    }
+    $('ptFixed').addEventListener('click', function () { setPriceType('fixed'); });
+    $('ptRange').addEventListener('click', function () { setPriceType('range'); });
+
+    /* ---------------- image grid ---------------- */
+    function renderImages() {
+      const grid = $('imgGrid');
+      grid.innerHTML = '';
+      images.forEach(function (img, i) {
+        const cell = document.createElement('div');
+        cell.className = 'img-cell';
+        const el = document.createElement('img');
+        el.src = img.url;
+        el.alt = 'Photo ' + (i + 1);
+        cell.appendChild(el);
+        if (i === 0) {
+          const tag = document.createElement('span');
+          tag.textContent = 'COVER';
+          tag.style.cssText = 'position:absolute;bottom:6px;left:6px;background:rgba(255,105,180,.9);color:#fff;font-size:8px;font-weight:600;padding:2px 6px;border-radius:6px;letter-spacing:.5px';
+          cell.appendChild(tag);
+        }
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'rm';
+        rm.setAttribute('data-idx', i);
+        rm.innerHTML = '<i class="fas fa-xmark"></i>';
+        cell.appendChild(rm);
+        grid.appendChild(cell);
+      });
+      $('addCell').style.display = images.length >= MAX_IMG ? 'none' : 'flex';
+    }
+
+    $('imgGrid').addEventListener('click', function (e) {
+      const rm = e.target.closest('.rm');
+      if (!rm) { return; }
+      const idx = Number(rm.getAttribute('data-idx'));
+      const img = images[idx];
+      if (!img) { return; }
+      if (img.saved) {
+        /* saved image: remove from ImageKit after the doc updates */
+        removedFileIds.push(img.fileId);
+      } else if (img.fileId) {
+        /* freshly uploaded, not yet referenced: delete now */
+        fetch('/.netlify/functions/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fileId: img.fileId })
+        }).catch(function () {});
+      }
+      images.splice(idx, 1);
+      renderImages();
+    });
+
+    async function uploadOne(file) {
+      const authRes = await fetch('/.netlify/functions/auth');
+      const authData = await authRes.json();
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('fileName', 'wedbook_svc_' + Date.now());
+      fd.append('publicKey', 'public_avNuMZ//L4QnjyWqPSPZhPtqfo4=');
+      fd.append('token', authData.token);
+      fd.append('expire', authData.expire);
+      fd.append('signature', authData.signature);
+      fd.append('useUniqueFileName', 'true');
+      const r = await fetch('https://upload.imagekit.io/api/v1/files/upload', { method: 'POST', body: fd });
+      const data = await r.json();
+      if (!data.url) { throw new Error(data.message || 'Upload failed'); }
+      return { url: data.url, fileId: data.fileId, saved: false };
+    }
+
+    $('imgInput').addEventListener('change', async function () {
+      const files = Array.from($('imgInput').files || []);
+      $('imgInput').value = '';
+      for (const file of files) {
+        if (images.length >= MAX_IMG) {
+          showToast('Maximum 5 images allowed', 'warning');
+          break;
+        }
+        if (!file.type.startsWith('image/')) {
+          showToast('Only image files are allowed', 'error');
+          continue;
+        }
+        if (file.size > 15 * 1024 * 1024) {
+          showToast('Image must be under 15MB', 'error');
+          continue;
+        }
+        /* show uploading placeholder */
+        const ph = document.createElement('div');
+        ph.className = 'img-cell';
+        ph.innerHTML = '<span class="ld"><i class="fas fa-spinner fa-spin"></i></span>';
+        $('imgGrid').appendChild(ph);
+        try {
+          const img = await uploadOne(file);
+          ph.remove();
+          images.push(img);
+          renderImages();
+        } catch (err) {
+          ph.remove();
+          showToast((err && err.message) ? err.message : 'Upload failed', 'error');
+        }
+      }
+    });
+
+    /* ---------------- submit ---------------- */
+    function setSaving(state) {
+      saving = state;
+      const btn = $('saveBtn');
+      btn.disabled = state;
+      btn.innerHTML = state
+        ? '<i class="fas fa-spinner fa-spin"></i> Saving...'
+        : '<i class="fas fa-check"></i> <span id="saveBtnText">' + (serviceId ? 'Save Changes' : 'Save Service') + '</span>';
+    }
+
+    $('svcForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      if (saving) { return; }
+
+      const categoryId = $('category').value;
+      const title = $('title').value.trim();
+      const description = $('description').value.trim();
+
+      if (!categoryId) { showToast('Please select a category', 'error'); return; }
+      if (title.length < 3) { showToast('Please enter a service title', 'error'); return; }
+      if (description.length < 10) { showToast('Please write a description (at least 10 characters)', 'error'); return; }
+      if (images.length < MIN_IMG) { showToast('Minimum 3 images required', 'error'); return; }
+
+      const cat = categories.filter(function (c) { return c.id === categoryId; })[0];
+      let priceData = {};
+      if (priceType === 'fixed') {
+        const p = Number($('price').value);
+        if (!p || p <= 0) { showToast('Please enter a valid price', 'error'); return; }
+        priceData = { priceType: 'fixed', price: p, priceMin: p, priceMax: p };
+      } else {
+        const mn = Number($('priceMin').value);
+        const mx = Number($('priceMax').value);
+        if (!mn || mn <= 0) { showToast('Please enter a valid minimum price', 'error'); return; }
+        if (!mx || mx <= 0 || mx < mn) { showToast('Maximum price must be at least the minimum price', 'error'); return; }
+        priceData = { priceType: 'range', price: mn, priceMin: mn, priceMax: mx };
+      }
+
+      setSaving(true);
+      try {
+        const base = {
+          artistId: currentUser.uid,
+          artistName: artistData.fullName || artistData.displayName || '',
+          artistPhoto: artistData.profilePhotoUrl || '',
+          artistCity: artistData.city || '',
+          artistLatitude: (typeof artistData.latitude === 'number') ? artistData.latitude : 0,
+          artistLongitude: (typeof artistData.longitude === 'number') ? artistData.longitude : 0,
+          categoryId: categoryId,
+          categoryName: cat ? cat.name : '',
+          title: title,
+          description: description,
+          images: images.map(function (img) { return { url: img.url, fileId: img.fileId }; }),
+          isActive: serviceId ? (existing.isActive !== false) : true,
+          city: artistData.city || '',
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        };
+        Object.keys(priceData).forEach(function (k) { base[k] = priceData[k]; });
+
+        if (serviceId) {
+          await db.collection('services').doc(serviceId).update(base);
+        } else {
+          base.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+          await db.collection('services').add(base);
+        }
+
+        /* after the doc is saved: remove any previously-saved images the artist deleted */
+        await Promise.all(removedFileIds.map(function (fid) {
+          if (!fid) { return Promise.resolve(); }
+          return fetch('/.netlify/functions/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fileId: fid })
+          }).catch(function () {});
+        }));
+
+        showToast(serviceId ? 'Service updated' : 'Service created', 'success');
+        setTimeout(function () { window.location.href = 'services.html'; }, 900);
+      } catch (err) {
+        showToast((err && err.message) ? err.message : 'Could not save the service. Please try again.', 'error');
+      } finally {
+        setSaving(false);
+      }
+    });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/service-worker.js');
+    }
+  </script>
+</body>
+</html>

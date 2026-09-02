@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="description" content="Your Wedbook profile - personal details, wallet and account settings."/>
+  <title>My Profile - Wedbook</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="/manifest.json"/>
+  <meta name="theme-color" content="#FF69B4"/>
+  <link rel="apple-touch-icon" href="/icons/icon-192.png"/>
+
+  <!-- Font Awesome 6.5 Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+  <!-- Google Fonts: Poppins + Open Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet"/>
+
+  <!-- Leaflet.js (this page shows maps) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Firebase compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+  <style>
+    /* ---------- design tokens ---------- */
+    :root{
+      --primary:#FFB6C1;
+      --secondary:#FF69B4;
+      --accent:#FF6B81;
+      --bg:#FFFFFF;
+      --card-bg:#FFFFFF;
+      --page-bg:#FFF5F7;
+      --text-dark:#333333;
+      --text-light:#666666;
+      --text-muted:#999999;
+      --success:#4CAF50;
+      --error:#F44336;
+      --warning:#FF9800;
+      --info:#2196F3;
+      --border:#F0F0F0;
+      --skeleton-bg:#F0F0F0;
+      --skeleton-shine:#E0E0E0;
+    }
+
+    *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    html{height:100%}
+
+    body{
+      min-height:100vh;
+      background:var(--page-bg);
+      color:var(--text-dark);
+      font-family:'Open Sans',sans-serif;
+      padding-bottom:80px;
+      padding-bottom:calc(80px + env(safe-area-inset-bottom));
+    }
+    body.no-nav{padding-bottom:32px}
+
+    /* ---------- offline / online banner ---------- */
+    #offlineBanner{
+      position:fixed;
+      top:0;left:0;right:0;
+      z-index:999;
+      background:var(--error);
+      color:#FFFFFF;
+      font-size:13px;
+      font-weight:600;
+      text-align:center;
+      padding:10px 16px;
+      transform:translateY(-110%);
+      transition:transform .3s ease;
+    }
+    #offlineBanner.show{transform:translateY(0)}
+    #offlineBanner.online{background:var(--success)}
+
+    /* ---------- sticky header (identical on every user page) ---------- */
+    .header{
+      position:sticky;
+      top:0;
+      z-index:100;
+      background:#FFFFFF;
+      box-shadow:0 2px 8px rgba(0,0,0,0.06);
+    }
+    .header-inner{
+      max-width:500px;
+      margin:0 auto;
+      height:56px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      padding:0 16px;
+    }
+    .header .logo{
+      font-family:'Poppins',sans-serif;
+      font-weight:700;
+      font-size:20px;
+      letter-spacing:.4px;
+      text-decoration:none;
+    }
+    /* USER panel: Wed pink / book dark */
+    .header .logo .wed{color:#FF69B4}
+    .header .logo .book{color:#333333}
+
+    .bell-wrap{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px}
+    .bell-wrap a{
+      display:flex;align-items:center;justify-content:center;
+      width:38px;height:38px;border-radius:50%;color:#333333;
+      transition:background .3s ease,color .3s ease;
+    }
+    .bell-wrap a:hover{background:#FFF0F5;color:#FF69B4}
+    .bell-wrap i{font-size:19px}
+    .badge{
+      position:absolute;
+      top:-1px;right:-3px;
+      background:#FF69B4;color:#FFFFFF;
+      font-size:10px;font-weight:600;font-family:'Open Sans',sans-serif;
+      min-width:16px;height:16px;border-radius:8px;
+      display:none;align-items:center;justify-content:center;
+      padding:0 4px;border:2px solid #FFFFFF;
+    }
+
+    /* ---------- page layout ---------- */
+    .page{
+      max-width:500px;
+      margin:0 auto;
+      padding:20px 20px 40px;
+    }
+
+    /* ---------- skeleton loading ---------- */
+    .skeleton{
+      background:var(--skeleton-bg);
+      position:relative;
+      overflow:hidden;
+      border-radius:8px;
+    }
+    .skeleton::after{
+      content:"";
+      position:absolute;
+      top:0;left:0;right:0;bottom:0;
+      transform:translateX(-100%);
+      background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);
+      animation:shimmer 1.3s infinite;
+    }
+    .skeleton.avatar{width:60px;height:60px;border-radius:50%}
+    .skeleton.line{height:14px;margin:8px 0}
+    .skeleton.w-30{width:30%}
+    .skeleton.w-50{width:50%}
+    .skeleton.w-70{width:70%}
+    .skeleton.w-100{width:100%}
+    @keyframes shimmer{100%{transform:translateX(100%)}}
+
+    .white-card{
+      background:var(--card-bg);
+      border-radius:12px;
+      box-shadow:0 2px 8px rgba(0,0,0,0.06);
+    }
+
+    /* ---------- error view ---------- */
+    .error-card{padding:28px 20px;text-align:center}
+    .error-card i{font-size:34px;color:var(--error)}
+    .error-card h3{font-family:'Poppins',sans-serif;font-weight:600;font-size:16px;margin-top:12px}
+    .error-card p{font-size:13px;color:var(--text-light);margin-top:6px}
+    .retry-btn{
+      margin-top:16px;height:44px;padding:0 24px;
+      border-radius:25px;border:none;background:#FF69B4;color:#FFFFFF;
+      font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;cursor:pointer;
+      transition:all .3s ease;
+    }
+    .retry-btn:hover{filter:brightness(.96)}
+    .retry-btn:active{transform:scale(.98)}
+
+    /* ---------- profile card ---------- */
+    .profile-card{padding:16px;display:flex;gap:14px;align-items:flex-start}
+    .avatar{
+      width:60px;height:60px;border-radius:50%;object-fit:cover;
+      border:2px solid var(--primary);flex-shrink:0;
+      display:flex;align-items:center;justify-content:center;overflow:hidden;
+    }
+    .avatar-ph i{font-size:24px;color:#CCCCCC}
+    .profile-info{flex:1;min-width:0}
+    .profile-info h2{
+      font-family:'Poppins',sans-serif;font-weight:600;font-size:18px;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    }
+    .profile-info p{
+      font-size:13px;color:var(--text-light);margin-top:2px;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    }
+    .edit-btn{
+      margin-top:10px;display:inline-flex;align-items:center;gap:6px;
+      height:32px;padding:0 14px;border-radius:20px;
+      background:#FFFFFF;border:1.5px solid #FF69B4;color:#FF69B4;
+      font-family:'Poppins',sans-serif;font-weight:500;font-size:12px;cursor:pointer;
+      transition:all .3s ease;
+    }
+    .edit-btn:hover{background:#FFF0F5}
+    .edit-btn:active{transform:scale(.97)}
+    .edit-btn i{font-size:11px}
+
+    /* ---------- wallet strip ---------- */
+    .wallet-strip{
+      margin-top:14px;padding:14px 16px;display:flex;align-items:center;gap:12px;
+      text-decoration:none;color:var(--text-dark);
+      transition:transform .3s ease;
+    }
+    .wallet-strip:active{transform:scale(.99)}
+    .wallet-strip .wicon{font-size:20px;color:#FF69B4}
+    .wallet-text{flex:1;display:flex;flex-direction:column}
+    .wlabel{font-size:12px;color:var(--text-muted)}
+    .wamount{font-family:'Poppins',sans-serif;font-weight:600;font-size:18px;margin-top:1px}
+
+    /* ---------- location card ---------- */
+    .loc-card{margin-top:14px;padding:14px 16px}
+    .loc-head{
+      display:flex;align-items:center;gap:8px;
+      font-family:'Poppins',sans-serif;font-weight:600;font-size:14px;
+    }
+    .loc-head i{color:#FF69B4;font-size:15px}
+    #mainMap{height:160px;border-radius:12px;margin-top:10px;z-index:1}
+    .loc-caption{font-size:12px;color:var(--text-muted);margin-top:8px}
+
+    /* ---------- menu list ---------- */
+    .group-label{
+      font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;
+      color:var(--text-muted);margin:18px 4px 8px;
+    }
+    .menu-card{padding:0 16px}
+    .menu-row{
+      display:flex;align-items:center;gap:14px;width:100%;
+      height:52px;background:none;border:none;border-bottom:1px solid var(--border);
+      font-family:'Open Sans',sans-serif;font-size:15px;color:var(--text-dark);
+      text-decoration:none;cursor:pointer;text-align:left;
+      transition:background .3s ease;
+    }
+    .menu-card .menu-row:last-child{border-bottom:none}
+    .menu-row:hover{background:#FFF5F7}
+    .menu-row .mi{color:#FF69B4;font-size:18px;width:22px;text-align:center;flex-shrink:0}
+    .menu-row .menu-text{flex:1}
+    .menu-row .chev{font-size:12px;color:#CCCCCC}
+    .menu-row.logout .mi,.menu-row.logout .menu-text{color:var(--error)}
+    .version{
+      text-align:center;font-size:11px;color:var(--text-muted);
+      margin:24px 0 8px;
+    }
+
+    /* ---------- profile form ---------- */
+    .form-card{padding:20px}
+    .form-title{font-family:'Poppins',sans-serif;font-weight:600;font-size:18px}
+    .form-sub{font-size:13px;color:var(--text-muted);margin-top:4px;margin-bottom:18px;line-height:1.5}
+    .field{margin-bottom:14px}
+    .field label{
+      display:block;font-size:13px;font-weight:600;color:var(--text-light);
+      margin-bottom:6px;
+    }
+    .field input,.field textarea{
+      width:100%;height:48px;border:1.5px solid var(--border);border-radius:12px;
+      padding:12px 14px;font-family:'Open Sans',sans-serif;font-size:15px;color:var(--text-dark);
+      background:#FFFFFF;transition:border .3s ease;outline:none;
+    }
+    .field textarea{height:auto;min-height:88px;resize:vertical}
+    .field input:focus,.field textarea:focus{border-color:#FF69B4}
+    .field input[readonly]{background:#FAFAFA;color:var(--text-light)}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    @media(max-width:340px){.grid2{grid-template-columns:1fr}}
+
+    .gps-box{margin:16px 0}
+    .gps-status{
+      display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-muted);
+      margin-bottom:10px;
+    }
+    .gps-status.ok{color:var(--success)}
+    .gps-status.warn{color:var(--warning)}
+    #formMap{height:180px;border-radius:12px;z-index:1}
+    .gps-btn{
+      margin-top:10px;width:100%;height:44px;border-radius:25px;
+      background:#FFFFFF;border:1.5px solid #FF69B4;color:#FF69B4;
+      font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;cursor:pointer;
+      display:flex;align-items:center;justify-content:center;gap:8px;
+      transition:all .3s ease;
+    }
+    .gps-btn:hover{background:#FFF0F5}
+    .gps-btn:active{transform:scale(.98)}
+
+    .primary-btn{
+      width:100%;height:48px;border-radius:25px;border:none;background:#FF69B4;color:#FFFFFF;
+      font-family:'Poppins',sans-serif;font-weight:600;font-size:16px;cursor:pointer;
+      display:flex;align-items:center;justify-content:center;gap:8px;
+      box-shadow:0 6px 16px rgba(255,105,180,.3);
+      transition:all .3s ease;
+    }
+    .primary-btn:hover{filter:brightness(.96)}
+    .primary-btn:active{transform:scale(.98)}
+    .primary-btn[disabled]{opacity:.65;pointer-events:none}
+    .ghost-btn{
+      margin-top:12px;width:100%;height:44px;border-radius:25px;
+      background:#FFFFFF;border:1.5px solid var(--border);color:var(--text-light);
+      font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;cursor:pointer;
+      display:flex;align-items:center;justify-content:center;gap:8px;
+      transition:all .3s ease;
+    }
+    .ghost-btn:hover{border-color:#CCCCCC}
+
+    /* ---------- bottom nav (identical on every user page) ---------- */
+    .bottom-nav{
+      position:fixed;
+      bottom:0;left:50%;transform:translateX(-50%);
+      width:100%;max-width:500px;height:60px;
+      background:#FFFFFF;border-top:1px solid #F0F0F0;
+      display:flex;z-index:100;
+      padding-bottom:env(safe-area-inset-bottom);
+    }
+    .nav-item{
+      flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+      gap:3px;text-decoration:none;color:#999999;
+      font-size:11px;font-family:'Open Sans',sans-serif;
+      transition:color .3s ease;cursor:pointer;
+    }
+    .nav-item i{font-size:20px}
+    .nav-item.active{color:#FF69B4}
+    .nav-icon-wrap{position:relative;display:inline-flex}
+    .nav-badge{
+      position:absolute;top:-7px;right:-13px;
+      background:#FF69B4;color:#FFFFFF;
+      font-size:10px;font-weight:600;min-width:16px;height:16px;border-radius:8px;
+      display:none;align-items:center;justify-content:center;padding:0 4px;
+      border:2px solid #FFFFFF;
+    }
+
+    /* ---------- toast system ---------- */
+    #toastContainer{
+      position:fixed;bottom:96px;left:50%;transform:translateX(-50%);
+      z-index:1600;display:flex;flex-direction:column;gap:8px;
+      width:min(92vw,360px);pointer-events:none;
+    }
+    body.no-nav #toastContainer{bottom:24px}
+    .toast{
+      display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:12px;
+      color:#FFFFFF;font-size:13px;font-weight:600;
+      box-shadow:0 4px 14px rgba(0,0,0,.15);
+      animation:toastIn .3s ease;
+    }
+    .toast.success{background:var(--success)}
+    .toast.error{background:var(--error)}
+    .toast.warning{background:var(--warning)}
+    .toast.info{background:var(--info)}
+    .toast.hide{opacity:0;transform:translateY(8px);transition:all .3s ease}
+    @keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+    /* ---------- logout confirmation modal ---------- */
+    .modal-overlay{
+      position:fixed;top:0;left:0;right:0;bottom:0;
+      background:rgba(0,0,0,.45);z-index:1500;
+      display:none;align-items:center;justify-content:center;padding:24px;
+    }
+    .modal-overlay.show{display:flex}
+    .modal{
+      background:#FFFFFF;border-radius:16px;max-width:340px;width:100%;
+      padding:24px 20px;text-align:center;
+      animation:cardIn .25s ease;
+    }
+    @keyframes cardIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+    .modal i.q-icon{font-size:30px;color:var(--error)}
+    .modal h3{font-family:'Poppins',sans-serif;font-weight:600;font-size:17px;margin-top:10px}
+    .modal p{font-size:13px;color:var(--text-light);margin-top:6px;line-height:1.5}
+    .modal-actions{display:flex;gap:12px;margin-top:18px}
+    .modal-actions button{
+      flex:1;height:44px;border-radius:25px;cursor:pointer;
+      font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;
+      transition:all .3s ease;
+    }
+    .modal-actions .cancel{background:#FFFFFF;border:1.5px solid var(--border);color:var(--text-dark)}
+    .modal-actions .cancel:hover{border-color:#CCCCCC}
+    .modal-actions .confirm{background:var(--error);border:none;color:#FFFFFF}
+    .modal-actions .confirm:hover{filter:brightness(.95)}
+
+    /* ---------- maintenance overlay ---------- */
+    .maintenance-overlay{
+      position:fixed;top:0;left:0;right:0;bottom:0;
+      background:var(--page-bg);z-index:2000;
+      display:none;flex-direction:column;align-items:center;justify-content:center;
+      text-align:center;padding:32px;
+    }
+    .maintenance-overlay.show{display:flex}
+    .maintenance-overlay .maint-icon{
+      font-size:46px;color:#FF69B4;margin-bottom:18px;
+      animation:maintSpin 3s linear infinite;
+    }
+    @keyframes maintSpin{100%{transform:rotate(360deg)}}
+    .maintenance-overlay h2{font-family:'Poppins',sans-serif;font-weight:600;font-size:20px}
+    .maintenance-overlay p{
+      font-size:14px;color:var(--text-light);margin-top:10px;max-width:340px;line-height:1.6;
+    }
+    .maintenance-overlay .maint-contact{font-size:12px;color:var(--text-muted)}
+  </style>
+</head>
+<body class="no-nav">
+  <!-- Offline / online banner -->
+  <div id="offlineBanner" role="alert">You are offline</div>
+
+  <!-- Maintenance overlay -->
+  <div id="maintenanceOverlay" class="maintenance-overlay">
+    <i class="fas fa-screwdriver-wrench maint-icon"></i>
+    <h2>We'll Be Right Back</h2>
+    <p id="maintMessage">We are performing scheduled maintenance. Please check back soon.</p>
+    <p class="maint-contact" id="maintContact"></p>
+  </div>
+
+  <!-- Sticky header -->
+  <header class="header">
+    <div class="header-inner">
+      <a class="logo" href="index.html" aria-label="Wedbook home"><span class="wed">Wed</span><span class="book">book</span></a>
+      <div class="bell-wrap">
+        <a href="notifications.html" aria-label="Notifications"><i class="fas fa-bell"></i></a>
+        <span class="badge" id="bellBadge">0</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <!-- Skeleton while loading -->
+    <div id="skeletonView">
+      <div class="white-card profile-card">
+        <div class="skeleton avatar"></div>
+        <div style="flex:1">
+          <div class="skeleton line w-50"></div>
+          <div class="skeleton line w-70"></div>
+          <div class="skeleton line w-30"></div>
+        </div>
+      </div>
+      <div class="white-card" style="margin-top:14px;padding:16px">
+        <div class="skeleton line w-100"></div>
+        <div class="skeleton line w-100"></div>
+        <div class="skeleton line w-30"></div>
+      </div>
+      <div class="white-card" style="margin-top:14px;padding:16px">
+        <div class="skeleton line w-70"></div>
+        <div class="skeleton line w-100"></div>
+        <div class="skeleton line w-50"></div>
+      </div>
+    </div>
+
+    <!-- Error state -->
+    <div id="errorView" style="display:none">
+      <div class="white-card error-card">
+        <i class="fas fa-circle-exclamation"></i>
+        <h3>Could not load your profile</h3>
+        <p id="errorMsg">Please check your connection and try again.</p>
+        <button type="button" class="retry-btn" id="retryBtn"><i class="fas fa-rotate-right"></i> Retry</button>
+      </div>
+    </div>
+
+    <!-- Profile completion / edit form (FIRST-TIME users see ONLY this) -->
+    <section id="formView" style="display:none">
+      <form id="profileForm" class="white-card form-card" autocomplete="off" novalidate>
+        <h2 class="form-title" id="formTitle">Complete Your Profile</h2>
+        <p class="form-sub" id="formSub">Tell us a bit about yourself to get started on Wedbook.</p>
+
+        <div class="field">
+          <label for="fullName">Full Name *</label>
+          <input type="text" id="fullName" maxlength="60" placeholder="Enter your full name"/>
+        </div>
+
+        <div class="field">
+          <label for="phone">Phone Number *</label>
+          <input type="tel" id="phone" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number"/>
+        </div>
+
+        <div class="grid2">
+          <div class="field">
+            <label for="city">City</label>
+            <input type="text" id="city" readonly/>
+          </div>
+          <div class="field">
+            <label for="pinCode">PIN Code *</label>
+            <input type="text" id="pinCode" inputmode="numeric" maxlength="6" placeholder="6-digit PIN"/>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="address">Full Address *</label>
+          <textarea id="address" maxlength="300" placeholder="House / street / locality"></textarea>
+        </div>
+
+        <div class="field" id="referralWrap">
+          <label for="referralCode">Referral Code (optional)</label>
+          <input type="text" id="referralCode" maxlength="14" placeholder="WEDBOOK-XXXXXX"/>
+        </div>
+
+        <div class="gps-box">
+          <div class="gps-status" id="gpsStatus">
+            <i class="fas fa-location-crosshairs"></i>
+            <span id="gpsStatusText">Detecting your location...</span>
+          </div>
+          <div id="formMap"></div>
+          <button type="button" class="gps-btn" id="recaptureBtn">
+            <i class="fas fa-location-crosshairs"></i> Use My Current Location
+          </button>
+        </div>
+
+        <button type="submit" class="primary-btn" id="saveBtn">
+          <i class="fas fa-check"></i><span id="saveBtnText">Create My Profile</span>
+        </button>
+        <button type="button" class="ghost-btn" id="cancelEditBtn" style="display:none">
+          <i class="fas fa-xmark"></i> Cancel
+        </button>
+      </form>
+    </section>
+
+    <!-- Profile view (after profile complete) -->
+    <section id="profileView" style="display:none">
+      <div class="white-card profile-card">
+        <img id="profilePhoto" class="avatar" src="" alt="Profile photo" style="display:none"/>
+        <div id="avatarPlaceholder" class="avatar avatar-ph"><i class="fas fa-user"></i></div>
+        <div class="profile-info">
+          <h2 id="pName">--</h2>
+          <p id="pEmail">--</p>
+          <p id="pPhone">--</p>
+          <button type="button" class="edit-btn" id="editProfileBtn"><i class="fas fa-pen"></i> Edit Profile</button>
+        </div>
+      </div>
+
+      <a class="white-card wallet-strip" href="wallet.html">
+        <i class="fas fa-wallet wicon"></i>
+        <span class="wallet-text">
+          <span class="wlabel">Wallet Balance</span>
+          <span class="wamount" id="walletAmount">&#8377;0</span>
+        </span>
+        <i class="fas fa-chevron-right chev"></i>
+      </a>
+
+      <div id="menuArea">
+        <div class="white-card loc-card">
+          <div class="loc-head"><i class="fas fa-map-location-dot"></i> My Location</div>
+          <div id="mainMap"></div>
+          <div class="loc-caption" id="locCaption">Lat: --, Lng: --</div>
+        </div>
+
+        <div class="group-label">My Activity</div>
+        <div class="white-card menu-card">
+          <a class="menu-row" href="bookings.html"><i class="fas fa-calendar-check mi"></i><span class="menu-text">My Bookings</span><i class="fas fa-chevron-right chev"></i></a>
+          <a class="menu-row" href="wishlist.html"><i class="fas fa-heart mi"></i><span class="menu-text">My Wishlist</span><i class="fas fa-chevron-right chev"></i></a>
+          <a class="menu-row" href="reviews.html"><i class="fas fa-star mi"></i><span class="menu-text">My Reviews</span><i class="fas fa-chevron-right chev"></i></a>
+          <a class="menu-row" href="referral.html"><i class="fas fa-gift mi"></i><span class="menu-text">Refer &amp; Earn</span><i class="fas fa-chevron-right chev"></i></a>
+          <a class="menu-row" href="notifications.html"><i class="fas fa-bell mi"></i><span class="menu-text">Notifications</span><i class="fas fa-chevron-right chev"></i></a>
+        </div>
+
+        <div class="group-label">Settings</div>
+        <div class="white-card menu-card">
+          <button type="button" class="menu-row" id="updateLocRow">
+            <i class="fas fa-location-crosshairs mi"></i>
+            <span class="menu-text">Update My Location</span>
+          </button>
+        </div>
+
+        <div class="group-label">Support</div>
+        <div class="white-card menu-card">
+          <a class="menu-row" href="help.html"><i class="fas fa-circle-question mi"></i><span class="menu-text">Help &amp; FAQ</span><i class="fas fa-chevron-right chev"></i></a>
+          <a class="menu-row" href="contact.html"><i class="fas fa-headset mi"></i><span class="menu-text">Contact Us</span><i class="fas fa-chevron-right chev"></i></a>
+          <a class="menu-row" href="report.html"><i class="fas fa-flag mi"></i><span class="menu-text">Report a Problem</span><i class="fas fa-chevron-right chev"></i></a>
+        </div>
+
+        <div class="group-label">Legal</div>
+        <div class="white-card menu-card">
+          <a class="menu-row" href="about.html"><i class="fas fa-circle-info mi"></i><span class="menu-text">About Us</span><i class="fas fa-chevron-right chev"></i></a>
+          <a class="menu-row" href="terms.html"><i class="fas fa-file-contract mi"></i><span class="menu-text">Terms &amp; Conditions</span><i class="fas fa-chevron-right chev"></i></a>
+          <a class="menu-row" href="privacy.html"><i class="fas fa-shield-halved mi"></i><span class="menu-text">Privacy Policy</span><i class="fas fa-chevron-right chev"></i></a>
+        </div>
+
+        <div class="white-card menu-card" style="margin-top:18px">
+          <button type="button" class="menu-row logout" id="logoutRow">
+            <i class="fas fa-right-from-bracket mi"></i>
+            <span class="menu-text">Logout</span>
+          </button>
+        </div>
+
+        <p class="version">Wedbook v1.0</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom nav (shown after profile complete) -->
+  <nav class="bottom-nav" id="bottomNav" style="display:none">
+    <a class="nav-item" href="index.html"><i class="fas fa-house"></i><span>Home</span></a>
+    <a class="nav-item" href="search.html"><i class="fas fa-magnifying-glass"></i><span>Search</span></a>
+    <a class="nav-item" href="bookings.html"><i class="fas fa-calendar-check"></i><span>Bookings</span></a>
+    <a class="nav-item" href="wishlist.html" id="navWishlist">
+      <span class="nav-icon-wrap"><i class="fas fa-heart"></i><span class="nav-badge" id="wNavBadge">0</span></span>
+      <span>Wishlist</span>
+    </a>
+    <a class="nav-item active" href="profile.html"><i class="fas fa-user"></i><span>Profile</span></a>
+  </nav>
+
+  <!-- Toast container -->
+  <div id="toastContainer" aria-live="polite"></div>
+
+  <!-- Logout confirmation modal -->
+  <div class="modal-overlay" id="logoutModal">
+    <div class="modal">
+      <i class="fas fa-circle-exclamation q-icon"></i>
+      <h3>Are you sure you want to logout?</h3>
+      <p>You will need to sign in with Google again to access your account.</p>
+      <div class="modal-actions">
+        <button type="button" class="cancel" id="logoutCancelBtn">Cancel</button>
+        <button type="button" class="confirm" id="logoutConfirmBtn">Logout</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ---------------- Firebase ---------------- */
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVdJhnLb7N_8UknVR_KHHqfqbCnZBr2a8",
+      authDomain: "wedbook-6b423.firebaseapp.com",
+      projectId: "wedbook-6b423",
+      storageBucket: "wedbook-6b423.firebasestorage.app",
+      messagingSenderId: "538489432314",
+      appId: "1:538489432314:web:7aa9fee5b60ee267704143"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db   = firebase.firestore();
+    const auth = firebase.auth();
+
+    /* ---------------- shared state ---------------- */
+    const DEFAULT_CITY_COORDS = { lat: 22.5726, lng: 88.3639 }; /* Kolkata */
+    let currentUser = null;
+    let userData    = null;
+    let platformData = null;
+    let mode        = 'create';           /* 'create' | 'edit' */
+    let formLat     = DEFAULT_CITY_COORDS.lat;
+    let formLng     = DEFAULT_CITY_COORDS.lng;
+    let capturing   = false;
+    let saving      = false;
+    let locBusy     = false;
+    const listeners = [];
+    let walletStarted = false;
+    let badgeStarted  = false;
+
+    function trackUnsub(fn) { if (typeof fn === 'function') { listeners.push(fn); } }
+
+    /* ---------------- DOM refs ---------------- */
+    const $ = function (id) { return document.getElementById(id); };
+    const skeletonView = $('skeletonView');
+    const errorView    = $('errorView');
+    const formView     = $('formView');
+    const profileView  = $('profileView');
+    const menuArea     = $('menuArea');
+    const bottomNav    = $('bottomNav');
+    const bellBadge    = $('bellBadge');
+    const wNavBadge    = $('wNavBadge');
+    const walletAmountEl = $('walletAmount');
+
+    /* ---------------- Toast system ---------------- */
+    const toastContainer = $('toastContainer');
+    const TOAST_ICONS = {
+      success: 'fas fa-circle-check',
+      error:   'fas fa-circle-xmark',
+      warning: 'fas fa-triangle-exclamation',
+      info:    'fas fa-circle-info'
+    };
+
+    function showToast(message, type) {
+      type = TOAST_ICONS[type] ? type : 'info';
+      const toast = document.createElement('div');
+      toast.className = 'toast ' + type;
+      toast.setAttribute('role', 'status');
+      const icon = document.createElement('i');
+      icon.className = TOAST_ICONS[type];
+      const text = document.createElement('span');
+      text.textContent = message;
+      toast.appendChild(icon);
+      toast.appendChild(text);
+      toastContainer.appendChild(toast);
+      setTimeout(function () {
+        toast.classList.add('hide');
+        setTimeout(function () { toast.remove(); }, 300);
+      }, 3000);
+    }
+
+    /* ---------------- Offline / Online detection ---------------- */
+    const offlineBanner = $('offlineBanner');
+    let bannerTimer = null;
+
+    function setNetBanner(online) {
+      clearTimeout(bannerTimer);
+      if (online) {
+        offlineBanner.textContent = 'Back online!';
+        offlineBanner.classList.add('online');
+        offlineBanner.classList.add('show');
+        bannerTimer = setTimeout(function () {
+          offlineBanner.classList.remove('show');
+          offlineBanner.classList.remove('online');
+        }, 2500);
+      } else {
+        offlineBanner.textContent = 'You are offline';
+        offlineBanner.classList.remove('online');
+        offlineBanner.classList.add('show');
+      }
+    }
+
+    window.addEventListener('offline', function () { setNetBanner(false); });
+    window.addEventListener('online',  function () { setNetBanner(true); });
+    if (!navigator.onLine) { setNetBanner(false); }
+
+    /* ---------------- Platform settings cache (TTL 30 min) ---------------- */
+    const SETTINGS_TTL = 30 * 60 * 1000;
+
+    function readCachedSettings() {
+      try {
+        const raw = localStorage.getItem('platformSettings');
+        if (!raw) { return null; }
+        const obj = JSON.parse(raw);
+        if (obj && obj.savedAt && (Date.now() - obj.savedAt) < SETTINGS_TTL) { return obj.data; }
+        return null;
+      } catch (e) { return null; }
+    }
+
+    async function getPlatformSettings(force) {
+      const cached = force ? null : readCachedSettings();
+      if (cached) { return cached; }
+      const snap = await db.collection('settings').doc('platform').get();
+      const data = snap.exists ? snap.data() : {};
+      try {
+        localStorage.setItem('platformSettings', JSON.stringify({ savedAt: Date.now(), data: data }));
+      } catch (e) { /* ignore */ }
+      return data;
+    }
+
+    /* ---------------- Maintenance mode (Flow 12) ---------------- */
+    const maintenanceOverlay = $('maintenanceOverlay');
+
+    function showMaintenance(settings) {
+      $('maintMessage').textContent = settings.maintenanceMessage ||
+        'We are performing scheduled maintenance. Please check back soon.';
+      let contactLine = '';
+      if (settings.contactEmail) { contactLine += settings.contactEmail; }
+      if (settings.contactPhone) { contactLine += (contactLine ? '  |  ' : '') + settings.contactPhone; }
+      $('maintContact').textContent = contactLine;
+      maintenanceOverlay.classList.add('show');
+    }
+
+    async function checkMaintenance() {
+      try {
+        const settings = await getPlatformSettings();
+        platformData = settings;
+        if (settings && settings.maintenanceMode) { showMaintenance(settings); }
+      } catch (e) { /* never block the page on this */ }
+    }
+
+    /* ---------------- Auth state check + redirect ---------------- */
+    auth.onAuthStateChanged(function (user) {
+      if (!user) {
+        window.location.replace('login.html');
+        return;
+      }
+      if (currentUser) { return; }   /* already initialized */
+      currentUser = user;
+      initPage();
+    });
+
+    async function initPage() {
+      checkMaintenance();
+      try {
+        if (!platformData) {
+          try { platformData = await getPlatformSettings(); } catch (e) { platformData = {}; }
+        }
+        const city = (platformData && platformData.city) ? platformData.city : 'Kolkata';
+        $('city').value = city;
+        await loadUser();
+        startBadgeListeners();
+      } catch (err) {
+        showError((err && err.message) ? err.message : 'Please check your connection and try again.');
+      }
+    }
+
+    function showError(msg) {
+      skeletonView.style.display = 'none';
+      formView.style.display = 'none';
+      profileView.style.display = 'none';
+      bottomNav.style.display = 'none';
+      document.body.classList.add('no-nav');
+      $('errorMsg').textContent = msg;
+      errorView.style.display = 'block';
+    }
+
+    $('retryBtn').addEventListener('click', function () {
+      errorView.style.display = 'none';
+      skeletonView.style.display = 'block';
+      loadUser().catch(function (err) {
+        showError((err && err.message) ? err.message : 'Please check your connection and try again.');
+      });
+    });
+
+    /* ---------------- Load user document ---------------- */
+    async function loadUser(keepView) {
+      const snap = await db.collection('users').doc(currentUser.uid).get();
+      if (!snap.exists) {
+        throw new Error('Account not found. Please login again.');
+      }
+      userData = snap.data();
+
+      if (userData.isBlocked) {
+        showToast('Your account has been blocked by the admin.', 'error');
+        setTimeout(logout, 1200);
+        return;
+      }
+
+      skeletonView.style.display = 'none';
+      if (userData.profileComplete) {
+        renderProfileView();
+      } else {
+        openForm('create');
+      }
+    }
+
+    /* ---------------- Render profile view ---------------- */
+    function renderProfileView() {
+      profileView.style.display = 'block';
+      menuArea.style.display = 'block';
+      formView.style.display = 'none';
+      bottomNav.style.display = 'flex';
+      document.body.classList.remove('no-nav');
+
+      const photo = userData.profilePhoto || '';
+      if (photo) {
+        $('profilePhoto').src = photo;
+        $('profilePhoto').style.display = 'block';
+        $('avatarPlaceholder').style.display = 'none';
+      } else {
+        $('profilePhoto').style.display = 'none';
+        $('avatarPlaceholder').style.display = 'flex';
+      }
+      $('pName').textContent  = userData.fullName || userData.displayName || 'Wedbook User';
+      $('pEmail').textContent = userData.email || '';
+      $('pPhone').textContent = userData.phone ? ('+91 ' + userData.phone) : '';
+
+      const lat = (typeof userData.latitude === 'number') ? userData.latitude : DEFAULT_CITY_COORDS.lat;
+      const lng = (typeof userData.longitude === 'number') ? userData.longitude : DEFAULT_CITY_COORDS.lng;
+      $('locCaption').textContent = 'Lat: ' + lat.toFixed(4) + ', Lng: ' + lng.toFixed(4);
+
+      initMainMap(lat, lng);
+      startWalletListener();
+      loadWishlistCount();
+    }
+
+    /* ---------------- Leaflet maps ---------------- */
+    let mainMap = null;
+    let mainMarker = null;
+    let formMap = null;
+    let formMarker = null;
+
+    function initMainMap(lat, lng) {
+      if (mainMap) {
+        mainMap.setView([lat, lng], 13);
+        if (mainMarker) { mainMarker.setLatLng([lat, lng]); }
+        return;
+      }
+      mainMap = L.map('mainMap', { center: [lat, lng], zoom: 13 });
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(mainMap);
+      mainMarker = L.marker([lat, lng]).addTo(mainMap);
+      setTimeout(function () { mainMap.invalidateSize(); }, 120);
+    }
+
+    function initFormMap() {
+      const lat = formLat;
+      const lng = formLng;
+      if (formMap) {
+        formMap.setView([lat, lng], 13);
+        if (formMarker) { formMarker.setLatLng([lat, lng]); }
+        return;
+      }
+      formMap = L.map('formMap', { center: [lat, lng], zoom: 13 });
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(formMap);
+      formMarker = L.marker([lat, lng]).addTo(formMap);
+      setTimeout(function () { formMap.invalidateSize(); }, 120);
+    }
+
+    function setFormMarker() {
+      if (formMap && formMarker) {
+        formMap.setView([formLat, formLng], 13);
+        formMarker.setLatLng([formLat, formLng]);
+      }
+    }
+
+    /* ---------------- GPS + Nominatim location flow ---------------- */
+    function getCurrentPosition() {
+      return new Promise(function (resolve, reject) {
+        if (!('geolocation' in navigator)) {
+          reject(new Error('Geolocation not supported'));
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 12000,
+          maximumAge: 60000
+        });
+      });
+    }
+
+    async function nominatimByPincode(pin) {
+      const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1' +
+                  '&postalcode=' + encodeURIComponent(pin) + '&country=IN';
+      const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+      if (res.status === 429) { throw new Error('nominatim-429'); }
+      if (!res.ok) { throw new Error('nominatim-http-' + res.status); }
+      const arr = await res.json();
+      if (!arr || !arr.length) { throw new Error('nominatim-empty'); }
+      return { lat: parseFloat(arr[0].lat), lng: parseFloat(arr[0].lon) };
+    }
+
+    function setGpsStatus(text, cls) {
+      $('gpsStatusText').textContent = text;
+      $('gpsStatus').className = 'gps-status' + (cls ? ' ' + cls : '');
+    }
+
+    function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+    /* Form location capture:
+       GPS -> (2s delay) Nominatim by PIN -> default Kolkata */
+    async function captureFormLocation() {
+      if (capturing) { return; }
+      capturing = true;
+      setGpsStatus('Detecting your location...', '');
+
+      /* Step 1: GPS */
+      try {
+        const pos = await getCurrentPosition();
+        formLat = pos.coords.latitude;
+        formLng = pos.coords.longitude;
+        setGpsStatus('Location detected via GPS', 'ok');
+        setFormMarker();
+        capturing = false;
+        return;
+      } catch (gpsErr) { /* fall through to Nominatim */ }
+
+      /* Step 2: wait 2 seconds, then Nominatim with PIN code */
+      await sleep(2000);
+      const pin = $('pinCode').value.trim();
+      if (/^[0-9]{6}$/.test(pin)) {
+        try {
+          const coords = await nominatimByPincode(pin);
+          formLat = coords.lat;
+          formLng = coords.lng;
+          setGpsStatus('Location approximated from PIN code', 'ok');
+          setFormMarker();
+          capturing = false;
+          return;
+        } catch (nomErr) { /* 429 or any error -> default */ }
+      }
+
+      /* Step 3 + 4: default Kolkata */
+      formLat = DEFAULT_CITY_COORDS.lat;
+      formLng = DEFAULT_CITY_COORDS.lng;
+      setGpsStatus('Using default location (Kolkata)', 'warn');
+      setFormMarker();
+      showToast('Location set to default. You can update later.', 'info');
+      capturing = false;
+    }
+
+    /* Update My Location menu row:
+       GPS -> Nominatim with saved PIN -> error toast (no default switch) */
+    async function updateMyLocation() {
+      if (locBusy) { return; }
+      locBusy = true;
+      showToast('Getting your location...', 'info');
+      try {
+        const pos = await getCurrentPosition();
+        await saveLocation(pos.coords.latitude, pos.coords.longitude);
+        showToast('Location updated!', 'success');
+        locBusy = false;
+        return;
+      } catch (gpsErr) { /* try Nominatim */ }
+
+      const pin = (userData && userData.pinCode) ? String(userData.pinCode) : '';
+      if (/^[0-9]{6}$/.test(pin)) {
+        try {
+          const coords = await nominatimByPincode(pin);
+          await saveLocation(coords.lat, coords.lng);
+          showToast('Location updated!', 'success');
+          locBusy = false;
+          return;
+        } catch (nomErr) { /* fall through */ }
+      }
+      showToast('Could not get location. Try again later.', 'error');
+      locBusy = false;
+    }
+
+    async function saveLocation(lat, lng) {
+      await db.collection('users').doc(currentUser.uid).update({
+        latitude: lat,
+        longitude: lng,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      userData.latitude = lat;
+      userData.longitude = lng;
+      $('locCaption').textContent = 'Lat: ' + lat.toFixed(4) + ', Lng: ' + lng.toFixed(4);
+      if (mainMap) {
+        mainMap.setView([lat, lng], 13);
+        if (mainMarker) { mainMarker.setLatLng([lat, lng]); }
+      }
+    }
+
+    $('updateLocRow').addEventListener('click', updateMyLocation);
+    $('recaptureBtn').addEventListener('click', captureFormLocation);
+
+    /* ---------------- Profile form (create + edit) ---------------- */
+    function openForm(formMode) {
+      mode = formMode;
+      skeletonView.style.display = 'none';
+      profileView.style.display = 'none';
+      errorView.style.display = 'none';
+      formView.style.display = 'block';
+
+      if (mode === 'create') {
+        /* FIRST-TIME: hide nav, show ONLY the form */
+        menuArea.style.display = 'none';
+        bottomNav.style.display = 'none';
+        document.body.classList.add('no-nav');
+        $('formTitle').textContent = 'Complete Your Profile';
+        $('formSub').textContent = 'Tell us a bit about yourself to get started on Wedbook.';
+        $('saveBtnText').textContent = 'Create My Profile';
+        $('referralWrap').style.display = 'block';
+        $('cancelEditBtn').style.display = 'none';
+        $('fullName').value = userData ? (userData.fullName || userData.displayName || '') : '';
+        $('phone').value = '';
+        $('pinCode').value = '';
+        $('address').value = '';
+        $('referralCode').value = '';
+        formLat = DEFAULT_CITY_COORDS.lat;
+        formLng = DEFAULT_CITY_COORDS.lng;
+      } else {
+        $('formTitle').textContent = 'Edit Profile';
+        $('formSub').textContent = 'Update your personal details below.';
+        $('saveBtnText').textContent = 'Save Changes';
+        $('referralWrap').style.display = 'none';
+        $('cancelEditBtn').style.display = 'flex';
+        $('fullName').value = userData.fullName || '';
+        $('phone').value = userData.phone || '';
+        $('pinCode').value = userData.pinCode || '';
+        $('address').value = userData.address || '';
+        $('referralCode').value = '';
+        formLat = (typeof userData.latitude === 'number') ? userData.latitude : DEFAULT_CITY_COORDS.lat;
+        formLng = (typeof userData.longitude === 'number') ? userData.longitude : DEFAULT_CITY_COORDS.lng;
+      }
+
+      setTimeout(function () {
+        initFormMap();
+        captureFormLocation();
+      }, 80);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    $('editProfileBtn').addEventListener('click', function () { openForm('edit'); });
+
+    $('cancelEditBtn').addEventListener('click', function () {
+      formView.style.display = 'none';
+      profileView.style.display = 'block';
+      menuArea.style.display = 'block';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    function setSaving(state) {
+      saving = state;
+      const btn = $('saveBtn');
+      btn.disabled = state;
+      btn.innerHTML = state
+        ? '<i class="fas fa-spinner fa-spin"></i><span>Saving...</span>'
+        : '<i class="fas fa-check"></i><span id="saveBtnText">' +
+          (mode === 'edit' ? 'Save Changes' : 'Create My Profile') + '</span>';
+    }
+
+    function makeReferralCode6() {
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+      let s = '';
+      for (let i = 0; i < 6; i++) { s += chars.charAt(Math.floor(Math.random() * chars.length)); }
+      return s;
+    }
+
+    $('profileForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      if (saving) { return; }
+
+      const fullName = $('fullName').value.trim();
+      const phone    = $('phone').value.trim();
+      const pinCode  = $('pinCode').value.trim();
+      const address  = $('address').value.trim();
+      const city     = (platformData && platformData.city) ? platformData.city : 'Kolkata';
+
+      /* Frontend validation */
+      if (fullName.length < 2) { showToast('Please enter your full name', 'error'); return; }
+      if (!/^[6-9][0-9]{9}$/.test(phone)) { showToast('Enter a valid 10-digit mobile number', 'error'); return; }
+      if (!/^[0-9]{6}$/.test(pinCode)) { showToast('Enter a valid 6-digit PIN code', 'error'); return; }
+      if (address.length < 8) { showToast('Please enter your full address', 'error'); return; }
+
+      setSaving(true);
+      try {
+        /* Fresh referral settings */
+        let refSettings = { isEnabled: false, userToUserReward: 0, userToArtistReward: 0, welcomeBonus: 0 };
+        try {
+          const rs = await db.collection('settings').doc('referral').get();
+          if (rs.exists) { refSettings = Object.assign(refSettings, rs.data()); }
+        } catch (e) { /* defaults */ }
+
+        /* Normalize optional referral code (create mode only) */
+        let usedRefCode = '';
+        if (mode === 'create') {
+          const raw = $('referralCode').value.trim().toUpperCase();
+          if (raw) {
+            if (/^WEDBOOK-[A-Z0-9]{6}$/.test(raw)) { usedRefCode = raw; }
+            else if (/^[A-Z0-9]{6}$/.test(raw)) { usedRefCode = 'WEDBOOK-' + raw; }
+            else {
+              showToast('Invalid referral code format', 'error');
+              setSaving(false);
+              return;
+            }
+            if (!refSettings.isEnabled) {
+              showToast('Referral program is currently disabled', 'warning');
+              usedRefCode = '';
+            }
+          }
+        }
+
+        const uid     = currentUser.uid;
+        const userRef = db.collection('users').doc(uid);
+        const phoneRef = db.collection('phoneNumbers').doc(phone);
+        const welcomeBonus = (mode === 'create' && Number(refSettings.welcomeBonus) > 0)
+          ? Number(refSettings.welcomeBonus) : 0;
+
+        /* ---------- Firestore Transaction (Flow 1) ---------- */
+        const result = await db.runTransaction(async function (tx) {
+          const userSnap = await tx.get(userRef);
+          if (!userSnap.exists) { throw new Error('Account not found. Please login again.'); }
+          const existing = userSnap.data();
+
+          /* Phone uniqueness check */
+          const phoneSnap = await tx.get(phoneRef);
+          if (phoneSnap.exists && phoneSnap.data().uid !== uid) {
+            throw new Error('This phone number is already registered');
+          }
+
+          /* Referrer validation + fraud checks */
+          let referrerId = null;
+          let referrerName = '';
+          if (usedRefCode) {
+            const qSnap = await tx.get(
+              db.collection('users').where('referralCode', '==', usedRefCode).limit(1)
+            );
+            if (qSnap.empty) { throw new Error('Invalid referral code'); }
+            const rDoc = qSnap.docs[0];
+            const rData = rDoc.data();
+            if (rDoc.id === uid || (rData.phone && rData.phone === phone)) {
+              throw new Error('You cannot use your own referral code');
+            }
+            referrerId = rDoc.id;
+            referrerName = rData.fullName || rData.displayName || '';
+          }
+
+          /* Generate unique referral code for THIS user (once, at creation) */
+          let myCode = existing.referralCode || '';
+          if (!myCode) {
+            for (let i = 0; i < 5; i++) {
+              const candidate = 'WEDBOOK-' + makeReferralCode6();
+              const cSnap = await tx.get(
+                db.collection('users').where('referralCode', '==', candidate).limit(1)
+              );
+              if (cSnap.empty) { myCode = candidate; break; }
+            }
+            if (!myCode) { myCode = 'WEDBOOK-' + makeReferralCode6() + String(Date.now()).slice(-4); }
+          }
+
+          const currentBalance = existing.walletBalance || 0;
+          const newBalance = currentBalance + welcomeBonus;
+
+          tx.set(userRef, {
+            uid: uid,
+            fullName: fullName,
+            phone: phone,
+            city: city,
+            pinCode: pinCode,
+            address: address,
+            latitude: formLat,
+            longitude: formLng,
+            profileComplete: true,
+            walletBalance: newBalance,
+            referralCode: myCode,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+
+          /* Save phone (create only - existing docs are admin-managed) */
+          if (!phoneSnap.exists) {
+            tx.set(phoneRef, {
+              uid: uid,
+              type: 'user',
+              createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+          }
+
+          /* Welcome bonus wallet transaction */
+          if (welcomeBonus > 0) {
+            tx.set(db.collection('walletTransactions').doc(), {
+              ownerId: uid,
+              ownerType: 'user',
+              type: 'credit',
+              amount: welcomeBonus,
+              category: 'welcome_bonus',
+              description: 'Welcome bonus credited',
+              referenceId: null,
+              balanceAfter: newBalance,
+              createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+          }
+
+          /* Pending referral record */
+          if (referrerId) {
+            tx.set(db.collection('referrals').doc(), {
+              referrerId: referrerId,
+              referrerName: referrerName,
+              referredId: uid,
+              referredName: fullName,
+              referredType: 'user',
+              referralCode: usedRefCode,
+              status: 'pending',
+              rewardAmount: Number(refSettings.userToUserReward) || 0,
+              createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+          }
+
+          return { welcomeBonus: welcomeBonus };
+        });
+
+        if (mode === 'create') {
+          showToast('Profile created successfully', 'success');
+          if (result.welcomeBonus > 0) {
+            showToast('Welcome bonus of \u20B9' + result.welcomeBonus + ' credited to your wallet', 'success');
+          }
+          setTimeout(function () { window.location.href = 'index.html'; }, 900);
+        } else {
+          showToast('Profile updated successfully', 'success');
+          await loadUser(true);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      } catch (err) {
+        showToast((err && err.message) ? err.message : 'Could not save profile. Please try again.', 'error');
+      } finally {
+        setSaving(false);
+      }
+    });
+
+    /* ---------------- Real-time listeners ---------------- */
+
+    /* Wallet balance (onSnapshot - allowed real-time use #1) */
+    function startWalletListener() {
+      if (walletStarted) { return; }
+      walletStarted = true;
+      const un = db.collection('users').doc(currentUser.uid).onSnapshot(function (snap) {
+        if (snap.exists) {
+          userData = snap.data();
+          walletAmountEl.textContent = '\u20B9' + (userData.walletBalance || 0);
+        }
+      }, function (err) { /* permission or offline - silently keep last value */ });
+      trackUnsub(un);
+    }
+
+    /* Notification unread count (onSnapshot - allowed real-time use #3) */
+    function startBadgeListeners() {
+      if (badgeStarted) { return; }
+      badgeStarted = true;
+      const un = db.collection('notifications')
+        .where('recipientId', '==', currentUser.uid)
+        .where('recipientType', '==', 'user')
+        .where('isRead', '==', false)
+        .onSnapshot(function (snap) {
+          setBadge(bellBadge, snap.size);
+        }, function (err) { /* ignore */ });
+      trackUnsub(un);
+    }
+
+    function setBadge(el, count) {
+      if (!el) { return; }
+      if (count > 0) {
+        el.textContent = count > 99 ? '99+' : String(count);
+        el.style.display = 'flex';
+      } else {
+        el.style.display = 'none';
+      }
+    }
+
+    /* Wishlist count badge (one-time get - not real-time per spec) */
+    async function loadWishlistCount() {
+      try {
+        const snap = await db.collection('users').doc(currentUser.uid).collection('wishlist').get();
+        setBadge(wNavBadge, snap.size);
+      } catch (e) { /* ignore */ }
+    }
+
+    /* ---------------- Logout ---------------- */
+    const logoutModal = $('logoutModal');
+    $('logoutRow').addEventListener('click', function () { logoutModal.classList.add('show'); });
+    $('logoutCancelBtn').addEventListener('click', function () { logoutModal.classList.remove('show'); });
+    logoutModal.addEventListener('click', function (e) {
+      if (e.target === logoutModal) { logoutModal.classList.remove('show'); }
+    });
+
+    function logout() {
+      /* Remove all onSnapshot listeners */
+      listeners.forEach(function (fn) { try { fn(); } catch (e) { /* ignore */ } });
+      listeners.length = 0;
+      firebase.auth().signOut().then(function () {
+        try {
+          localStorage.clear();
+          sessionStorage.clear();
+        } catch (e) { /* ignore */ }
+        window.location.replace('login.html');
+      }).catch(function () {
+        showToast('Could not logout. Please try again.', 'error');
+      });
+    }
+    $('logoutConfirmBtn').addEventListener('click', logout);
+
+    /* ---------------- PWA service worker ---------------- */
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/service-worker.js');
+    }
+  </script>
+</body>
+</html>

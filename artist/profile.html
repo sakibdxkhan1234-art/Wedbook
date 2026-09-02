@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="description" content="Your Wedbook artist profile - details, photo, location and account settings."/>
+  <title>My Profile - Wedbook Artist</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="/manifest.json"/>
+  <meta name="theme-color" content="#FF69B4"/>
+  <link rel="apple-touch-icon" href="/icons/icon-192.png"/>
+
+  <!-- Font Awesome 6.5 Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+  <!-- Google Fonts: Poppins + Open Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet"/>
+
+  <!-- Leaflet.js (this page shows maps) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Firebase compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root{
+      --primary:#FFB6C1;--secondary:#FF69B4;--accent:#FF6B81;--bg:#FFFFFF;
+      --card-bg:#FFFFFF;--page-bg:#FFF5F7;--text-dark:#333333;--text-light:#666666;
+      --text-muted:#999999;--success:#4CAF50;--error:#F44336;--warning:#FF9800;
+      --info:#2196F3;--border:#F0F0F0;--skeleton-bg:#F0F0F0;--skeleton-shine:#E0E0E0;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    [hidden]{display:none !important}
+    html{height:100%}
+    body{min-height:100vh;background:var(--page-bg);color:var(--text-dark);font-family:'Open Sans',sans-serif;padding-bottom:80px;padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+    body.no-nav{padding-bottom:32px}
+
+    #offlineBanner{position:fixed;top:0;left:0;right:0;z-index:999;background:var(--error);color:#fff;font-size:13px;font-weight:600;text-align:center;padding:10px 16px;transform:translateY(-110%);transition:transform .3s ease}
+    #offlineBanner.show{transform:translateY(0)}
+    #offlineBanner.online{background:var(--success)}
+
+    .header{position:sticky;top:0;z-index:100;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+    .header-inner{max-width:500px;margin:0 auto;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+    .header .logo{font-family:'Poppins',sans-serif;font-weight:700;font-size:20px;letter-spacing:.4px;text-decoration:none}
+    /* ARTIST panel: Wed dark / book pink */
+    .header .logo .wed{color:#333333}
+    .header .logo .book{color:#FF69B4}
+
+    .bell-wrap{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px}
+    .bell-wrap a{display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;color:#333333;transition:background .3s ease,color .3s ease}
+    .bell-wrap a:hover{background:#FFF0F5;color:#FF69B4}
+    .bell-wrap i{font-size:19px}
+    .badge{position:absolute;top:-1px;right:-3px;background:#FF69B4;color:#fff;font-size:10px;font-weight:600;font-family:'Open Sans',sans-serif;min-width:16px;height:16px;border-radius:8px;display:none;align-items:center;justify-content:center;padding:0 4px;border:2px solid #fff}
+
+    .page{max-width:500px;margin:0 auto;padding:20px 20px 40px}
+
+    .skeleton{background:var(--skeleton-bg);position:relative;overflow:hidden;border-radius:8px}
+    .skeleton::after{content:"";position:absolute;top:0;left:0;right:0;bottom:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);animation:shimmer 1.3s infinite}
+    .skeleton.avatar{width:60px;height:60px;border-radius:50%}
+    .skeleton.line{height:14px;margin:8px 0}
+    .skeleton.w-30{width:30%}
+    .skeleton.w-50{width:50%}
+    .skeleton.w-70{width:70%}
+    .skeleton.w-100{width:100%}
+    @keyframes shimmer{100%{transform:translateX(100%)}}
+
+    .white-card{background:var(--card-bg);border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+
+    .error-card{padding:28px 20px;text-align:center}
+    .error-card i{font-size:34px;color:var(--error)}
+    .error-card h3{font-family:'Poppins',sans-serif;font-weight:600;font-size:16px;margin-top:12px}
+    .error-card p{font-size:13px;color:var(--text-light);margin-top:6px}
+    .retry-btn{margin-top:16px;height:44px;padding:0 24px;border-radius:25px;border:none;background:#FF69B4;color:#fff;font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;cursor:pointer;transition:all .3s ease}
+
+    /* profile card */
+    .profile-card{padding:16px;display:flex;gap:14px;align-items:flex-start}
+    .avatar{width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid var(--primary);flex-shrink:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .avatar-ph i{font-size:24px;color:#CCCCCC}
+    .profile-info{flex:1;min-width:0}
+    .profile-info h2{font-family:'Poppins',sans-serif;font-weight:600;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .profile-info p{font-size:13px;color:var(--text-light);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .edit-btn{margin-top:10px;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px;border-radius:20px;background:#fff;border:1.5px solid #FF69B4;color:#FF69B4;font-family:'Poppins',sans-serif;font-weight:500;font-size:12px;cursor:pointer;transition:all .3s ease}
+    .edit-btn:hover{background:#FFF0F5}
+    .edit-btn i{font-size:11px}
+
+    /* wallet strip */
+    .wallet-strip{margin-top:14px;padding:14px 16px;display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--text-dark);transition:transform .3s ease}
+    .wallet-strip:active{transform:scale(.99)}
+    .wallet-strip .wicon{font-size:20px;color:#FF69B4}
+    .wallet-text{flex:1;display:flex;flex-direction:column}
+    .wlabel{font-size:12px;color:var(--text-muted)}
+    .wamount{font-family:'Poppins',sans-serif;font-weight:600;font-size:18px;margin-top:1px}
+
+    /* location card */
+    .loc-card{margin-top:14px;padding:14px 16px}
+    .loc-head{display:flex;align-items:center;gap:8px;font-family:'Poppins',sans-serif;font-weight:600;font-size:14px}
+    .loc-head i{color:#FF69B4;font-size:15px}
+    #mainMap{height:160px;border-radius:12px;margin-top:10px;z-index:1}
+    .loc-caption{font-size:12px;color:var(--text-muted);margin-top:8px}
+
+    /* menu list */
+    .group-label{font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin:18px 4px 8px}
+    .menu-card{padding:0 16px}
+    .menu-row{display:flex;align-items:center;gap:14px;width:100%;height:52px;background:none;border:none;border-bottom:1px solid var(--border);font-family:'Open Sans',sans-serif;font-size:15px;color:var(--text-dark);text-decoration:none;cursor:pointer;text-align:left;transition:background .3s ease}
+    .menu-card .menu-row:last-child{border-bottom:none}
+    .menu-row:hover{background:#FFF5F7}
+    .menu-row .mi{color:#FF69B4;font-size:18px;width:22px;text-align:center;flex-shrink:0}
+    .menu-row .menu-text{flex:1}
+    .menu-row .menu-text small{display:block;font-size:11px;color:var(--text-muted);margin-top:1px}
+    .menu-row .chev{font-size:12px;color:#CCCCCC}
+    .menu-row.logout .mi,.menu-row.logout .menu-text{color:var(--error)}
+    .version{text-align:center;font-size:11px;color:var(--text-muted);margin:24px 0 8px}
+
+    /* profile form */
+    .form-card{padding:20px}
+    .form-title{font-family:'Poppins',sans-serif;font-weight:600;font-size:18px}
+    .form-sub{font-size:13px;color:var(--text-muted);margin-top:4px;margin-bottom:18px;line-height:1.5}
+
+    .photo-box{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+    .photo-preview{width:76px;height:76px;border-radius:50%;object-fit:cover;border:2.5px solid var(--primary);flex-shrink:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#FFF0F5}
+    .photo-preview i{font-size:26px;color:#FF69B4}
+    .photo-side{flex:1;min-width:0}
+    .photo-side b{font-family:'Poppins',sans-serif;font-size:14px;font-weight:600;display:block}
+    .photo-side span{font-size:11px;color:var(--text-muted);display:block;margin:3px 0 8px}
+    .upload-btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;border-radius:18px;background:#fff;border:1.5px solid #FF69B4;color:#FF69B4;font-family:'Poppins',sans-serif;font-weight:500;font-size:12px;cursor:pointer;transition:all .3s ease}
+    .upload-btn:hover{background:#FFF0F5}
+    .upload-btn input{display:none}
+
+    .field{margin-bottom:14px}
+    .field label{display:block;font-size:13px;font-weight:600;color:var(--text-light);margin-bottom:6px}
+    .field input{width:100%;height:48px;border:1.5px solid var(--border);border-radius:12px;padding:12px 14px;font-family:'Open Sans',sans-serif;font-size:15px;color:var(--text-dark);background:#fff;transition:border .3s ease;outline:none}
+    .field input:focus{border-color:#FF69B4}
+    .field input[readonly]{background:#FAFAFA;color:var(--text-light)}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    @media(max-width:340px){.grid2{grid-template-columns:1fr}}
+
+    .gps-box{margin:16px 0}
+    .gps-status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-muted);margin-bottom:10px}
+    .gps-status.ok{color:var(--success)}
+    .gps-status.warn{color:var(--warning)}
+    #formMap{height:180px;border-radius:12px;z-index:1}
+    .gps-btn{margin-top:10px;width:100%;height:44px;border-radius:25px;background:#fff;border:1.5px solid #FF69B4;color:#FF69B4;font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .3s ease}
+    .gps-btn:hover{background:#FFF0F5}
+    .gps-btn:active{transform:scale(.98)}
+
+    .primary-btn{width:100%;height:48px;border-radius:25px;border:none;background:#FF69B4;color:#fff;font-family:'Poppins',sans-serif;font-weight:600;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 6px 16px rgba(255,105,180,.3);transition:all .3s ease}
+    .primary-btn:hover{filter:brightness(.96)}
+    .primary-btn:active{transform:scale(.98)}
+    .primary-btn[disabled]{opacity:.65;pointer-events:none}
+    .ghost-btn{margin-top:12px;width:100%;height:44px;border-radius:25px;background:#fff;border:1.5px solid var(--border);color:var(--text-light);font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .3s ease}
+    .ghost-btn:hover{border-color:#CCCCCC}
+
+    /* bottom nav (ARTIST panel) */
+    .bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:500px;height:60px;background:#fff;border-top:1px solid #F0F0F0;display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
+    .nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;color:#999999;font-size:11px;font-family:'Open Sans',sans-serif;transition:color .3s ease;cursor:pointer}
+    .nav-item i{font-size:20px}
+    .nav-item.active{color:#FF69B4}
+
+    /* toast */
+    #toastContainer{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);z-index:1600;display:flex;flex-direction:column;gap:8px;width:min(92vw,360px);pointer-events:none}
+    body.no-nav #toastContainer{bottom:24px}
+    .toast{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:12px;color:#fff;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.15);animation:toastIn .3s ease}
+    .toast.success{background:var(--success)}
+    .toast.error{background:var(--error)}
+    .toast.warning{background:var(--warning)}
+    .toast.info{background:var(--info)}
+    .toast.hide{opacity:0;transform:translateY(8px);transition:all .3s ease}
+    @keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+    /* logout modal */
+    .modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.45);z-index:1500;display:none;align-items:center;justify-content:center;padding:24px}
+    .modal-overlay.show{display:flex}
+    .modal{background:#fff;border-radius:16px;max-width:340px;width:100%;padding:24px 20px;text-align:center;animation:mIn .25s ease}
+    @keyframes mIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+    .modal i.q-icon{font-size:30px;color:var(--error)}
+    .modal h3{font-family:'Poppins',sans-serif;font-weight:600;font-size:17px;margin-top:10px}
+    .modal p{font-size:13px;color:var(--text-light);margin-top:6px;line-height:1.5}
+    .modal-actions{display:flex;gap:12px;margin-top:18px}
+    .modal-actions button{flex:1;height:44px;border-radius:25px;cursor:pointer;font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;transition:all .3s ease}
+    .modal-actions .cancel{background:#fff;border:1.5px solid var(--border);color:var(--text-dark)}
+    .modal-actions .confirm{background:var(--error);border:none;color:#fff}
+
+    /* maintenance overlay */
+    .maintenance-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:var(--page-bg);z-index:2000;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px}
+    .maintenance-overlay.show{display:flex}
+    .maintenance-overlay .maint-icon{font-size:46px;color:#FF69B4;margin-bottom:18px;animation:maintSpin 3s linear infinite}
+    @keyframes maintSpin{100%{transform:rotate(360deg)}}
+    .maintenance-overlay h2{font-family:'Poppins',sans-serif;font-weight:600;font-size:20px}
+    .maintenance-overlay p{font-size:14px;color:var(--text-light);margin-top:10px;max-width:340px;line-height:1.6}
+    .maintenance-overlay .maint-contact{font-size:12px;color:var(--text-muted)}
+  </style>
+</head>
+<body class="no-nav">
+  <div id="offlineBanner" role="alert">You are offline</div>
+
+  <div id="maintenanceOverlay" class="maintenance-overlay">
+    <i class="fas fa-screwdriver-wrench maint-icon"></i>
+    <h2>We'll Be Right Back</h2>
+    <p id="maintMessage">We are performing scheduled maintenance. Please check back soon.</p>
+    <p class="maint-contact" id="maintContact"></p>
+  </div>
+
+  <header class="header">
+    <div class="header-inner">
+      <a class="logo" href="index.html" aria-label="Wedbook home"><span class="wed">Wed</span><span class="book">book</span></a>
+      <div class="bell-wrap">
+        <a href="notifications.html" aria-label="Notifications"><i class="fas fa-bell"></i></a>
+        <span class="badge" id="bellBadge">0</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <div id="skeletonView">
+      <div class="white-card profile-card">
+        <div class="skeleton avatar"></div>
+        <div style="flex:1">
+          <div class="skeleton line w-50"></div>
+          <div class="skeleton line w-70"></div>
+          <div class="skeleton line w-30"></div>
+        </div>
+      </div>
+      <div class="white-card" style="margin-top:14px;padding:16px">
+        <div class="skeleton line w-100"></div>
+        <div class="skeleton line w-100"></div>
+        <div class="skeleton line w-30"></div>
+      </div>
+      <div class="white-card" style="margin-top:14px;padding:16px">
+        <div class="skeleton line w-70"></div>
+        <div class="skeleton line w-100"></div>
+        <div class="skeleton line w-50"></div>
+      </div>
+    </div>
+
+    <div id="errorView" hidden>
+      <div class="white-card error-card">
+        <i class="fas fa-circle-exclamation"></i>
+        <h3>Could not load your profile</h3>
+        <p id="errorMsg">Please check your connection and try again.</p>
+        <button type="button" class="retry-btn" id="retryBtn"><i class="fas fa-rotate-right"></i> Retry</button>
+      </div>
+    </div>
+
+    <!-- Profile completion / edit form (FIRST-TIME artists see ONLY this) -->
+    <section id="formView" hidden>
+      <form id="profileForm" class="white-card form-card" autocomplete="off" novalidate>
+        <h2 class="form-title" id="formTitle">Complete Your Artist Profile</h2>
+        <p class="form-sub" id="formSub">Tell couples about yourself and where you work.</p>
+
+        <div class="photo-box">
+          <div class="photo-preview" id="photoPreview"><i class="fas fa-camera"></i></div>
+          <div class="photo-side">
+            <b>Profile Picture</b>
+            <span>Shown on your services and reviews (image, max 15MB)</span>
+            <label class="upload-btn" for="photoInput">
+              <i class="fas fa-camera"></i> Upload Photo
+              <input type="file" id="photoInput" accept="image/*"/>
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="fullName">Full Name *</label>
+          <input type="text" id="fullName" maxlength="60" placeholder="Enter your full name"/>
+        </div>
+
+        <div class="grid2">
+          <div class="field">
+            <label for="phone">Phone Number *</label>
+            <input type="tel" id="phone" inputmode="numeric" maxlength="10" placeholder="10-digit mobile"/>
+          </div>
+          <div class="field">
+            <label for="whatsapp">WhatsApp Number *</label>
+            <input type="tel" id="whatsapp" inputmode="numeric" maxlength="10" placeholder="10-digit WhatsApp"/>
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div class="field">
+            <label for="city">City</label>
+            <input type="text" id="city" readonly/>
+          </div>
+          <div class="field">
+            <label for="serviceArea">Service Area *</label>
+            <input type="text" id="serviceArea" maxlength="80" placeholder="Areas you serve"/>
+          </div>
+        </div>
+
+        <div class="field" id="referralWrap">
+          <label for="referralCode">Referral Code (optional)</label>
+          <input type="text" id="referralCode" maxlength="14" placeholder="WEDBOOK-XXXXXX"/>
+        </div>
+
+        <div class="gps-box">
+          <div class="gps-status" id="gpsStatus">
+            <i class="fas fa-location-crosshairs"></i>
+            <span id="gpsStatusText">Detecting your location...</span>
+          </div>
+          <div id="formMap"></div>
+          <button type="button" class="gps-btn" id="recaptureBtn">
+            <i class="fas fa-location-crosshairs"></i> Use My Current Location
+          </button>
+        </div>
+
+        <button type="submit" class="primary-btn" id="saveBtn">
+          <i class="fas fa-check"></i><span id="saveBtnText">Create My Profile</span>
+        </button>
+        <button type="button" class="ghost-btn" id="cancelEditBtn" style="display:none">
+          <i class="fas fa-xmark"></i> Cancel
+        </button>
+      </form>
+    </section>
+
+    <!-- Profile view (after profile complete + plan check) -->
+    <section id="profileView" hidden>
+      <div class="white-card profile-card">
+        <img id="profilePhoto" class="avatar" src="" alt="Profile photo" hidden/>
+        <div id="avatarPlaceholder" class="avatar avatar-ph"><i class="fas fa-user"></i></div>
+        <div class="profile-info">
+          <h2 id="pName">--</h2>
+          <p id="pEmail">--</p>
+          <p id="pPhone">--</p>
+          <p id="pWhatsapp">--</p>
+          <button type="button" class="edit-btn" id="editProfileBtn"><i class="fas fa-pen"></i> Edit Profile</button>
+        </div>
+      </div>
+
+      <a class="white-card wallet-strip" href="wallet.html">
+        <i class="fas fa-wallet wicon"></i>
+        <span class="wallet-text">
+          <span class="wlabel">Wallet Balance</span>
+          <span class="wamount" id="walletAmount">&#8377;0</span>
+        </span>
+        <i class="fas fa-chevron-right chev"></i>
+      </a>
+
+      <div id="menuArea">
+        <div class="white-card loc-card">
+          <div class="loc-head"><i class="fas fa-map-location-dot"></i> My Location</div>
+          <div id="mainMap"></div>
+          <div class="loc-caption" id="locCaption">Lat: --, Lng: --</div>
+        </div>
+
+        <div class="group-label">My Activity</div>
+        <div class="white-card menu-card">
+          <a class="menu-row" href="plans.html">
+            <i class="fas fa-crown mi"></i>
+            <span class="menu-text">My Plan<small id="planSub">--</small></span>
+            <i class="fas fa-chevron-right chev"></i>
+          </a>
+          <a class="menu-row" href="services.html"><i class="fas fa-briefcase mi"></i><span class="menu-text">My Services</span><i class="fas fa-chevron-right chev"></i></a>
+          <a class="menu-row" href="availability.html"><i class="fas fa-calendar-days mi"></i><span class="menu-text">Availability</span><i class="fas fa-chevron-right chev"></i></a>
+          <a class="menu-row" href="bookings.html"><i class="fas fa-calendar-check mi"></i><span class="menu-text">Bookings</span><i class="fas fa-chevron-right chev"></i></a>
+          <a class="menu-row" href="wallet.html"><i class="fas fa-wallet mi"></i><span class="menu-text">Wallet</span><i class="fas fa-chevron-right chev"></i></a>
+          <a class="menu-row" href="reviews.html"><i class="fas fa-star mi"></i><span class="menu-text">My Reviews</span><i class="fas fa-chevron-right chev"></i></a>
+          <a class="menu-row" href="notifications.html"><i class="fas fa-bell mi"></i><span class="menu-text">Notifications</span><i class="fas fa-chevron-right chev"></i></a>
+        </div>
+
+        <div class="group-label">Settings</div>
+        <div class="white-card menu-card">
+          <button type="button" class="menu-row" id="updateLocRow">
+            <i class="fas fa-location-crosshairs mi"></i>
+            <span class="menu-text">Update My Location</span>
+          </button>
+        </div>
+
+        <div class="group-label">Support</div>
+        <div class="white-card menu-card">
+          <a class="menu-row" href="help.html"><i class="fas fa-circle-question mi"></i><span class="menu-text">Help &amp; FAQ</span><i class="fas fa-chevron-right chev"></i></a>
+          <a class="menu-row" href="contact.html"><i class="fas fa-headset mi"></i><span class="menu-text">Contact Us</span><i class="fas fa-chevron-right chev"></i></a>
+        </div>
+
+        <div class="group-label">Legal</div>
+        <div class="white-card menu-card">
+          <a class="menu-row" href="about.html"><i class="fas fa-circle-info mi"></i><span class="menu-text">About Us</span><i class="fas fa-chevron-right chev"></i></a>
+          <a class="menu-row" href="terms.html"><i class="fas fa-file-contract mi"></i><span class="menu-text">Terms &amp; Conditions</span><i class="fas fa-chevron-right chev"></i></a>
+        </div>
+
+        <div class="white-card menu-card" style="margin-top:18px">
+          <button type="button" class="menu-row logout" id="logoutRow">
+            <i class="fas fa-right-from-bracket mi"></i>
+            <span class="menu-text">Logout</span>
+          </button>
+        </div>
+
+        <p class="version">Wedbook v1.0</p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" id="bottomNav" hidden>
+    <a class="nav-item" href="index.html"><i class="fas fa-house"></i><span>Home</span></a>
+    <a class="nav-item" href="services.html"><i class="fas fa-briefcase"></i><span>Services</span></a>
+    <a class="nav-item" href="bookings.html"><i class="fas fa-calendar-check"></i><span>Bookings</span></a>
+    <a class="nav-item" href="wallet.html"><i class="fas fa-wallet"></i><span>Wallet</span></a>
+    <a class="nav-item active" href="profile.html"><i class="fas fa-user"></i><span>Profile</span></a>
+  </nav>
+
+  <div id="toastContainer" aria-live="polite"></div>
+
+  <div class="modal-overlay" id="logoutModal">
+    <div class="modal">
+      <i class="fas fa-circle-exclamation q-icon"></i>
+      <h3>Are you sure you want to logout?</h3>
+      <p>You will need to sign in with Google again to access your artist account.</p>
+      <div class="modal-actions">
+        <button type="button" class="cancel" id="logoutCancelBtn">Cancel</button>
+        <button type="button" class="confirm" id="logoutConfirmBtn">Logout</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ---------------- Firebase ---------------- */
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVdJhnLb7N_8UknVR_KHHqfqbCnZBr2a8",
+      authDomain: "wedbook-6b423.firebaseapp.com",
+      projectId: "wedbook-6b423",
+      storageBucket: "wedbook-6b423.firebasestorage.app",
+      messagingSenderId: "538489432314",
+      appId: "1:538489432314:web:7aa9fee5b60ee267704143"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db   = firebase.firestore();
+    const auth = firebase.auth();
+
+    /* ---------------- state ---------------- */
+    const DEFAULT_COORDS = { lat: 22.5726, lng: 88.3639 }; /* Kolkata */
+    const ARTIST_CACHE_KEY = 'artistData';
+    const ARTIST_CACHE_TTL = 5 * 60 * 1000;
+    let currentUser = null;
+    let artistData = null;
+    let platformData = null;
+    let mode = 'create';
+    let formLat = DEFAULT_COORDS.lat;
+    let formLng = DEFAULT_COORDS.lng;
+    let currentPhotoUrl = '';
+    let currentPhotoFileId = '';
+    let pendingPhotoFile = null;
+    let capturing = false;
+    let saving = false;
+    let locBusy = false;
+    const listeners = [];
+    let walletStarted = false;
+
+    const $ = function (id) { return document.getElementById(id); };
+
+    /* ---------------- Toast ---------------- */
+    const toastContainer = $('toastContainer');
+    const TOAST_ICONS = { success:'fas fa-circle-check', error:'fas fa-circle-xmark', warning:'fas fa-triangle-exclamation', info:'fas fa-circle-info' };
+    function showToast(message, type) {
+      type = TOAST_ICONS[type] ? type : 'info';
+      const t = document.createElement('div');
+      t.className = 'toast ' + type;
+      t.setAttribute('role', 'status');
+      const ic = document.createElement('i'); ic.className = TOAST_ICONS[type];
+      const tx = document.createElement('span'); tx.textContent = message;
+      t.appendChild(ic); t.appendChild(tx); toastContainer.appendChild(t);
+      setTimeout(function () { t.classList.add('hide'); setTimeout(function () { t.remove(); }, 300); }, 3000);
+    }
+
+    /* ---------------- Offline / Online ---------------- */
+    const offlineBanner = $('offlineBanner');
+    let bannerTimer = null;
+    function setNetBanner(online) {
+      clearTimeout(bannerTimer);
+      if (online) {
+        offlineBanner.textContent = 'Back online!';
+        offlineBanner.classList.add('online'); offlineBanner.classList.add('show');
+        bannerTimer = setTimeout(function () { offlineBanner.classList.remove('show'); offlineBanner.classList.remove('online'); }, 2500);
+      } else {
+        offlineBanner.textContent = 'You are offline';
+        offlineBanner.classList.remove('online'); offlineBanner.classList.add('show');
+      }
+    }
+    window.addEventListener('offline', function () { setNetBanner(false); });
+    window.addEventListener('online', function () { setNetBanner(true); });
+    if (!navigator.onLine) { setNetBanner(false); }
+
+    /* ---------------- platform settings + maintenance ---------------- */
+    const SETTINGS_TTL = 30 * 60 * 1000;
+    function readCachedSettings() {
+      try {
+        const raw = localStorage.getItem('platformSettings');
+        if (!raw) { return null; }
+        const obj = JSON.parse(raw);
+        if (obj && obj.savedAt && (Date.now() - obj.savedAt) < SETTINGS_TTL) { return obj.data; }
+        return null;
+      } catch (e) { return null; }
+    }
+    async function getPlatformSettings(force) {
+      const cached = force ? null : readCachedSettings();
+      if (cached) { return cached; }
+      const snap = await db.collection('settings').doc('platform').get();
+      const data = snap.exists ? snap.data() : {};
+      try { localStorage.setItem('platformSettings', JSON.stringify({ savedAt: Date.now(), data: data })); } catch (e) {}
+      return data;
+    }
+    function showMaintenance(s) {
+      $('maintMessage').textContent = s.maintenanceMessage || 'We are performing scheduled maintenance. Please check back soon.';
+      let c = '';
+      if (s.contactEmail) { c += s.contactEmail; }
+      if (s.contactPhone) { c += (c ? '  |  ' : '') + s.contactPhone; }
+      $('maintContact').textContent = c;
+      $('maintenanceOverlay').classList.add('show');
+    }
+    async function checkMaintenance() {
+      try {
+        const s = await getPlatformSettings();
+        platformData = s;
+        if (s && s.maintenanceMode) { showMaintenance(s); }
+      } catch (e) {}
+    }
+
+    /* ---------------- artist doc cache (Flow 11: TTL 5 min) ---------------- */
+    function readCachedArtist() {
+      try {
+        const raw = sessionStorage.getItem(ARTIST_CACHE_KEY);
+        if (!raw) { return null; }
+        const obj = JSON.parse(raw);
+        if (obj && obj.savedAt && (Date.now() - obj.savedAt) < ARTIST_CACHE_TTL) { return obj.data; }
+        return null;
+      } catch (e) { return null; }
+    }
+    function cacheArtist(data) {
+      try { sessionStorage.setItem(ARTIST_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), data: data })); } catch (e) {}
+    }
+    function clearArtistCache() {
+      try { sessionStorage.removeItem(ARTIST_CACHE_KEY); } catch (e) {}
+    }
+    async function getArtistDoc(force) {
+      if (!force) {
+        const cached = readCachedArtist();
+        if (cached) { return cached; }
+      }
+      const snap = await db.collection('artists').doc(currentUser.uid).get();
+      const data = snap.exists ? snap.data() : null;
+      cacheArtist(data);
+      return data;
+    }
+
+    /* plan status helper */
+    function planStatus(a) {
+      if (!a || !a.hasPlan) { return { active: false, daysLeft: 0, expired: false }; }
+      if (a.planEndDate && a.planEndDate.seconds) {
+        const end = a.planEndDate.seconds * 1000;
+        const now = Date.now();
+        if (end < now) { return { active: false, daysLeft: 0, expired: true }; }
+        return { active: true, daysLeft: Math.ceil((end - now) / 86400000), expired: false };
+      }
+      return { active: true, daysLeft: 0, expired: false };
+    }
+
+    /* ---------------- auth guard ---------------- */
+    function forceLogout() {
+      listeners.forEach(function (fn) { try { fn(); } catch (e) {} });
+      listeners.length = 0;
+      auth.signOut().then(function () {
+        try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
+        window.location.replace('login.html');
+      });
+    }
+    auth.onAuthStateChanged(async function (user) {
+      if (!user) { window.location.replace('login.html'); return; }
+      if (currentUser) { return; }
+      currentUser = user;
+      checkMaintenance();
+      try {
+        if (!platformData) {
+          try { platformData = await getPlatformSettings(); } catch (e) { platformData = {}; }
+        }
+        $('city').value = (platformData && platformData.city) ? platformData.city : 'Kolkata';
+        await initPage();
+        startBellListener();
+      } catch (err) {
+        showError((err && err.message) ? err.message : 'Please check your connection and try again.');
+      }
+    });
+
+    async function initPage() {
+      const data = await getArtistDoc(false);
+      if (!data) { throw new Error('Artist account not found. Please login again.'); }
+      artistData = data;
+
+      if (artistData.isBlocked) {
+        showToast('Your account has been blocked by the admin.', 'error');
+        setTimeout(forceLogout, 1200);
+        return;
+      }
+
+      $('skeletonView').hidden = true;
+
+      if (!artistData.profileComplete) {
+        /* FIRST-TIME: only the completion form (no plan gate yet) */
+        openForm('create');
+        return;
+      }
+
+      /* Flow 11 plan gate */
+      const st = planStatus(artistData);
+      if (st.expired) {
+        await db.collection('artists').doc(currentUser.uid).update({ hasPlan: false });
+        clearArtistCache();
+        showToast('Your plan has expired. Please choose a new plan.', 'warning');
+        setTimeout(function () { window.location.replace('plans.html'); }, 1200);
+        return;
+      }
+      if (!st.active) {
+        window.location.replace('plans.html');
+        return;
+      }
+      if (st.daysLeft > 0 && st.daysLeft <= 7) {
+        showToast('Your plan expires in ' + st.daysLeft + ' day' + (st.daysLeft === 1 ? '' : 's') + '. Renew to stay visible.', 'warning');
+      }
+
+      renderProfileView();
+    }
+
+    function showError(msg) {
+      $('skeletonView').hidden = true;
+      $('formView').hidden = true;
+      $('profileView').hidden = true;
+      $('bottomNav').hidden = true;
+      document.body.classList.add('no-nav');
+      $('errorMsg').textContent = msg;
+      $('errorView').hidden = false;
+    }
+    $('retryBtn').addEventListener('click', function () {
+      $('errorView').hidden = true;
+      $('skeletonView').hidden = false;
+      clearArtistCache();
+      initPage().catch(function (err) {
+        showError((err && err.message) ? err.message : 'Please check your connection and try again.');
+      });
+    });
+
+    /* ---------------- bell badge ---------------- */
+    function setBadge(el, n) {
+      if (!el) { return; }
+      if (n > 0) { el.textContent = n > 99 ? '99+' : String(n); el.style.display = 'flex'; }
+      else { el.style.display = 'none'; }
+    }
+    function startBellListener() {
+      const un = db.collection('notifications')
+        .where('recipientId', '==', currentUser.uid)
+        .where('recipientType', '==', 'artist')
+        .where('isRead', '==', false)
+        .onSnapshot(function (snap) { setBadge($('bellBadge'), snap.size); }, function (err) {});
+      listeners.push(un);
+    }
+
+    /* ---------------- wallet balance (real-time) ---------------- */
+    function startWalletListener() {
+      if (walletStarted) { return; }
+      walletStarted = true;
+      const un = db.collection('artists').doc(currentUser.uid).onSnapshot(function (snap) {
+        if (snap.exists) {
+          artistData = snap.data();
+          walletAmountEl.textContent = '\u20B9' + Number(artistData.walletBalance || 0).toLocaleString('en-IN');
+        }
+      }, function (err) {});
+      listeners.push(un);
+    }
+    const walletAmountEl = $('walletAmount');
+
+    /* ---------------- render profile view ---------------- */
+    function renderProfileView() {
+      $('profileView').hidden = false;
+      $('menuArea').style.display = 'block';
+      $('formView').hidden = true;
+      $('bottomNav').hidden = false;
+      document.body.classList.remove('no-nav');
+
+      if (artistData.profilePhotoUrl) {
+        $('profilePhoto').src = artistData.profilePhotoUrl;
+        $('profilePhoto').hidden = false;
+        $('avatarPlaceholder').hidden = true;
+      } else {
+        $('profilePhoto').hidden = true;
+        $('avatarPlaceholder').hidden = false;
+      }
+      $('pName').textContent = artistData.fullName || artistData.displayName || 'Wedbook Artist';
+      $('pEmail').textContent = artistData.email || '';
+      $('pPhone').textContent = artistData.phone ? ('Call: +91 ' + artistData.phone) : '';
+      $('pWhatsapp').textContent = artistData.whatsapp ? ('WhatsApp: +91 ' + artistData.whatsapp) : '';
+
+      /* plan subtitle: "Premium · 45 days left" */
+      const st = planStatus(artistData);
+      const planName = String(artistData.planType || 'free');
+      $('planSub').textContent = planName.charAt(0).toUpperCase() + planName.slice(1) +
+        (st.active && st.daysLeft > 0 ? (' \u00B7 ' + st.daysLeft + ' days left') : '');
+
+      const lat = (typeof artistData.latitude === 'number' && artistData.latitude !== 0) ? artistData.latitude : DEFAULT_COORDS.lat;
+      const lng = (typeof artistData.longitude === 'number' && artistData.longitude !== 0) ? artistData.longitude : DEFAULT_COORDS.lng;
+      $('locCaption').textContent = 'Lat: ' + lat.toFixed(4) + ', Lng: ' + lng.toFixed(4);
+
+      initMainMap(lat, lng);
+      startWalletListener();
+    }
+
+    /* ---------------- Leaflet maps ---------------- */
+    let mainMap = null;
+    let mainMarker = null;
+    let formMap = null;
+    let formMarker = null;
+
+    function initMainMap(lat, lng) {
+      if (mainMap) {
+        mainMap.setView([lat, lng], 13);
+        if (mainMarker) { mainMarker.setLatLng([lat, lng]); }
+        return;
+      }
+      mainMap = L.map('mainMap', { center: [lat, lng], zoom: 13 });
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(mainMap);
+      mainMarker = L.marker([lat, lng]).addTo(mainMap);
+      setTimeout(function () { mainMap.invalidateSize(); }, 120);
+    }
+
+    function initFormMap() {
+      if (formMap) {
+        formMap.setView([formLat, formLng], 13);
+        if (formMarker) { formMarker.setLatLng([formLat, formLng]); }
+        return;
+      }
+      formMap = L.map('formMap', { center: [formLat, formLng], zoom: 13 });
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(formMap);
+      formMarker = L.marker([formLat, formLng]).addTo(formMap);
+      setTimeout(function () { formMap.invalidateSize(); }, 120);
+    }
+
+    function setFormMarker() {
+      if (formMap && formMarker) {
+        formMap.setView([formLat, formLng], 13);
+        formMarker.setLatLng([formLat, formLng]);
+      }
+    }
+
+    /* ---------------- GPS + Nominatim ---------------- */
+    function getCurrentPosition() {
+      return new Promise(function (resolve, reject) {
+        if (!('geolocation' in navigator)) { reject(new Error('no geolocation')); return; }
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true, timeout: 12000, maximumAge: 60000
+        });
+      });
+    }
+
+    /* artists have no pin code - fall back to city search */
+    async function nominatimByCity(city) {
+      const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' +
+        encodeURIComponent(city + ', India');
+      const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+      if (res.status === 429) { throw new Error('nominatim-429'); }
+      if (!res.ok) { throw new Error('nominatim-http-' + res.status); }
+      const arr = await res.json();
+      if (!arr || !arr.length) { throw new Error('nominatim-empty'); }
+      return { lat: parseFloat(arr[0].lat), lng: parseFloat(arr[0].lon) };
+    }
+
+    function setGpsStatus(text, cls) {
+      $('gpsStatusText').textContent = text;
+      $('gpsStatus').className = 'gps-status' + (cls ? ' ' + cls : '');
+    }
+    function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+    async function captureFormLocation() {
+      if (capturing) { return; }
+      capturing = true;
+      setGpsStatus('Detecting your location...', '');
+      const city = (platformData && platformData.city) ? platformData.city : 'Kolkata';
+      try {
+        const pos = await getCurrentPosition();
+        formLat = pos.coords.latitude;
+        formLng = pos.coords.longitude;
+        setGpsStatus('Location detected via GPS', 'ok');
+        setFormMarker();
+        capturing = false;
+        return;
+      } catch (gpsErr) {}
+
+      await sleep(2000);
+      try {
+        const coords = await nominatimByCity(city);
+        formLat = coords.lat;
+        formLng = coords.lng;
+        setGpsStatus('Location approximated from city', 'ok');
+        setFormMarker();
+        capturing = false;
+        return;
+      } catch (nomErr) {}
+
+      formLat = DEFAULT_COORDS.lat;
+      formLng = DEFAULT_COORDS.lng;
+      setGpsStatus('Using default location (Kolkata)', 'warn');
+      setFormMarker();
+      showToast('Location set to default. You can update later.', 'info');
+      capturing = false;
+    }
+
+    /* Update My Location menu row */
+    async function updateMyLocation() {
+      if (locBusy) { return; }
+      locBusy = true;
+      showToast('Getting your location...', 'info');
+      const city = (artistData && artistData.city) ? artistData.city : ((platformData && platformData.city) || 'Kolkata');
+      try {
+        const pos = await getCurrentPosition();
+        await saveLocation(pos.coords.latitude, pos.coords.longitude);
+        showToast('Location updated!', 'success');
+        locBusy = false;
+        return;
+      } catch (gpsErr) {}
+      try {
+        const coords = await nominatimByCity(city);
+        await saveLocation(coords.lat, coords.lng);
+        showToast('Location updated!', 'success');
+        locBusy = false;
+        return;
+      } catch (nomErr) {}
+      showToast('Could not get location. Try again later.', 'error');
+      locBusy = false;
+    }
+
+    async function saveLocation(lat, lng) {
+      await db.collection('artists').doc(currentUser.uid).update({
+        latitude: lat,
+        longitude: lng,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      artistData.latitude = lat;
+      artistData.longitude = lng;
+      clearArtistCache();
+      cacheArtist(artistData);
+      $('locCaption').textContent = 'Lat: ' + lat.toFixed(4) + ', Lng: ' + lng.toFixed(4);
+      if (mainMap) {
+        mainMap.setView([lat, lng], 13);
+        if (mainMarker) { mainMarker.setLatLng([lat, lng]); }
+      }
+    }
+    $('updateLocRow').addEventListener('click', updateMyLocation);
+    $('recaptureBtn').addEventListener('click', captureFormLocation);
+
+    /* ---------------- profile photo ---------------- */
+    $('photoInput').addEventListener('change', function () {
+      const file = $('photoInput').files[0];
+      if (!file) { return; }
+      if (!file.type.startsWith('image/')) {
+        $('photoInput').value = '';
+        showToast('Only image files are allowed', 'error');
+        return;
+      }
+      if (file.size > 15 * 1024 * 1024) {
+        $('photoInput').value = '';
+        showToast('Image must be under 15MB', 'error');
+        return;
+      }
+      pendingPhotoFile = file;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const pv = $('photoPreview');
+        pv.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = e.target.result;
+        img.style.width = '100%';
+        img.style.height = '100%';
+        img.style.objectFit = 'cover';
+        pv.appendChild(img);
+      };
+      reader.readAsDataURL(file);
+    });
+
+    /* delete old fileId FIRST, then upload new (image replace rule) */
+    async function uploadProfilePhoto() {
+      if (currentPhotoFileId) {
+        try {
+          await fetch('/.netlify/functions/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fileId: currentPhotoFileId })
+          });
+        } catch (e) { /* continue with upload even if delete fails */ }
+      }
+      const authRes = await fetch('/.netlify/functions/auth');
+      const authData = await authRes.json();
+      const fd = new FormData();
+      fd.append('file', pendingPhotoFile);
+      fd.append('fileName', 'wedbook_artist_' + Date.now());
+      fd.append('publicKey', 'public_avNuMZ//L4QnjyWqPSPZhPtqfo4=');
+      fd.append('token', authData.token);
+      fd.append('expire', authData.expire);
+      fd.append('signature', authData.signature);
+      fd.append('useUniqueFileName', 'true');
+      const r = await fetch('https://upload.imagekit.io/api/v1/files/upload', { method: 'POST', body: fd });
+      const data = await r.json();
+      if (!data.url) { throw new Error(data.message || 'Photo upload failed'); }
+      currentPhotoUrl = data.url;
+      currentPhotoFileId = data.fileId;
+    }
+
+    /* ---------------- profile form ---------------- */
+    function setPhotoPreview(url) {
+      const pv = $('photoPreview');
+      pv.innerHTML = '';
+      if (url) {
+        const img = document.createElement('img');
+        img.src = url;
+        img.style.width = '100%';
+        img.style.height = '100%';
+        img.style.objectFit = 'cover';
+        pv.appendChild(img);
+      } else {
+        const ic = document.createElement('i');
+        ic.className = 'fas fa-camera';
+        pv.appendChild(ic);
+      }
+    }
+
+    function openForm(formMode) {
+      mode = formMode;
+      $('skeletonView').hidden = true;
+      $('profileView').hidden = true;
+      $('errorView').hidden = true;
+      $('formView').hidden = false;
+
+      if (mode === 'create') {
+        $('menuArea').style.display = 'none';
+        $('bottomNav').hidden = true;
+        document.body.classList.add('no-nav');
+        $('formTitle').textContent = 'Complete Your Artist Profile';
+        $('formSub').textContent = 'Tell couples about yourself and where you work.';
+        $('saveBtnText').textContent = 'Create My Profile';
+        $('referralWrap').style.display = 'block';
+        $('cancelEditBtn').style.display = 'none';
+        $('fullName').value = artistData ? (artistData.fullName || artistData.displayName || '') : '';
+        $('phone').value = '';
+        $('whatsapp').value = '';
+        $('serviceArea').value = '';
+        $('referralCode').value = '';
+        currentPhotoUrl = '';
+        currentPhotoFileId = '';
+        formLat = DEFAULT_COORDS.lat;
+        formLng = DEFAULT_COORDS.lng;
+      } else {
+        $('formTitle').textContent = 'Edit Profile';
+        $('formSub').textContent = 'Update your details below.';
+        $('saveBtnText').textContent = 'Save Changes';
+        $('referralWrap').style.display = 'none';
+        $('cancelEditBtn').style.display = 'flex';
+        $('fullName').value = artistData.fullName || '';
+        $('phone').value = artistData.phone || '';
+        $('whatsapp').value = artistData.whatsapp || '';
+        $('serviceArea').value = artistData.serviceArea || '';
+        $('referralCode').value = '';
+        currentPhotoUrl = artistData.profilePhotoUrl || '';
+        currentPhotoFileId = artistData.profilePhotoFileId || '';
+        formLat = (typeof artistData.latitude === 'number') ? artistData.latitude : DEFAULT_COORDS.lat;
+        formLng = (typeof artistData.longitude === 'number') ? artistData.longitude : DEFAULT_COORDS.lng;
+      }
+      pendingPhotoFile = null;
+      $('photoInput').value = '';
+      setPhotoPreview(currentPhotoUrl);
+
+      setTimeout(function () {
+        initFormMap();
+        captureFormLocation();
+      }, 80);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    $('editProfileBtn').addEventListener('click', function () { openForm('edit'); });
+
+    $('cancelEditBtn').addEventListener('click', function () {
+      $('formView').hidden = true;
+      $('profileView').hidden = false;
+      $('menuArea').style.display = 'block';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    function setSaving(state) {
+      saving = state;
+      const btn = $('saveBtn');
+      btn.disabled = state;
+      btn.innerHTML = state
+        ? '<i class="fas fa-spinner fa-spin"></i><span>Saving...</span>'
+        : '<i class="fas fa-check"></i><span id="saveBtnText">' +
+          (mode === 'edit' ? 'Save Changes' : 'Create My Profile') + '</span>';
+    }
+
+    $('profileForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      if (saving) { return; }
+
+      const fullName = $('fullName').value.trim();
+      const phone = $('phone').value.trim();
+      const whatsapp = $('whatsapp').value.trim();
+      const serviceArea = $('serviceArea').value.trim();
+      const city = (platformData && platformData.city) ? platformData.city : 'Kolkata';
+
+      if (fullName.length < 2) { showToast('Please enter your full name', 'error'); return; }
+      if (!/^[6-9][0-9]{9}$/.test(phone)) { showToast('Enter a valid 10-digit phone number', 'error'); return; }
+      if (!/^[6-9][0-9]{9}$/.test(whatsapp)) { showToast('Enter a valid 10-digit WhatsApp number', 'error'); return; }
+      if (serviceArea.length < 3) { showToast('Please enter your service area', 'error'); return; }
+
+      setSaving(true);
+      try {
+        /* upload photo if a new one was picked (delete old first) */
+        if (pendingPhotoFile) {
+          await uploadProfilePhoto();
+        }
+
+        /* referral settings */
+        let refSettings = { isEnabled: false, userToUserReward: 0, userToArtistReward: 0, welcomeBonus: 0 };
+        try {
+          const rs = await db.collection('settings').doc('referral').get();
+          if (rs.exists) { refSettings = Object.assign(refSettings, rs.data()); }
+        } catch (e) {}
+
+        let usedRefCode = '';
+        if (mode === 'create') {
+          const raw = $('referralCode').value.trim().toUpperCase();
+          if (raw) {
+            if (/^WEDBOOK-[A-Z0-9]{6}$/.test(raw)) { usedRefCode = raw; }
+            else if (/^[A-Z0-9]{6}$/.test(raw)) { usedRefCode = 'WEDBOOK-' + raw; }
+            else {
+              showToast('Invalid referral code format', 'error');
+              setSaving(false);
+              return;
+            }
+            if (!refSettings.isEnabled) {
+              showToast('Referral program is currently disabled', 'warning');
+              usedRefCode = '';
+            }
+          }
+        }
+
+        const uid = currentUser.uid;
+        const artistRef = db.collection('artists').doc(uid);
+        const phoneRef = db.collection('phoneNumbers').doc(phone);
+        const photoUrl = currentPhotoUrl;
+        const photoFileId = currentPhotoFileId;
+
+        await db.runTransaction(async function (tx) {
+          const aSnap = await tx.get(artistRef);
+          if (!aSnap.exists) { throw new Error('Artist account not found. Please login again.'); }
+          const existing = aSnap.data();
+
+          const phoneSnap = await tx.get(phoneRef);
+          if (phoneSnap.exists && phoneSnap.data().uid !== uid) {
+            throw new Error('This phone number is already registered');
+          }
+
+          /* referrer validation (users refer artists) */
+          let referrerId = null;
+          let referrerName = '';
+          if (usedRefCode) {
+            const qSnap = await tx.get(db.collection('users').where('referralCode', '==', usedRefCode).limit(1));
+            if (qSnap.empty) { throw new Error('Invalid referral code'); }
+            const rDoc = qSnap.docs[0];
+            const rData = rDoc.data();
+            if (rData.phone && rData.phone === phone) {
+              throw new Error('You cannot use your own referral code');
+            }
+            referrerId = rDoc.id;
+            referrerName = rData.fullName || rData.displayName || '';
+          }
+
+          tx.set(artistRef, {
+            uid: uid,
+            fullName: fullName,
+            phone: phone,
+            whatsapp: whatsapp,
+            city: city,
+            serviceArea: serviceArea,
+            profilePhotoUrl: photoUrl,
+            profilePhotoFileId: photoFileId,
+            latitude: formLat,
+            longitude: formLng,
+            profileComplete: true,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+
+          if (!phoneSnap.exists) {
+            tx.set(phoneRef, {
+              uid: uid,
+              type: 'artist',
+              createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+          }
+
+          if (referrerId) {
+            tx.set(db.collection('referrals').doc(), {
+              referrerId: referrerId,
+              referrerName: referrerName,
+              referredId: uid,
+              referredName: fullName,
+              referredType: 'artist',
+              referralCode: usedRefCode,
+              status: 'pending',
+              rewardAmount: Number(refSettings.userToArtistReward) || 0,
+              createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+          }
+        });
+
+        clearArtistCache();
+
+        if (mode === 'create') {
+          showToast('Profile created successfully', 'success');
+          /* Flow 2: profile complete -> check plan next */
+          setTimeout(function () { window.location.href = 'plans.html'; }, 900);
+        } else {
+          showToast('Profile updated successfully', 'success');
+          const fresh = await getArtistDoc(true);
+          artistData = fresh || artistData;
+          renderProfileView();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      } catch (err) {
+        showToast((err && err.message) ? err.message : 'Could not save profile. Please try again.', 'error');
+      } finally {
+        setSaving(false);
+      }
+    });
+
+    /* ---------------- logout ---------------- */
+    const logoutModal = $('logoutModal');
+    $('logoutRow').addEventListener('click', function () { logoutModal.classList.add('show'); });
+    $('logoutCancelBtn').addEventListener('click', function () { logoutModal.classList.remove('show'); });
+    logoutModal.addEventListener('click', function (e) {
+      if (e.target === logoutModal) { logoutModal.classList.remove('show'); }
+    });
+    function logout() {
+      listeners.forEach(function (fn) { try { fn(); } catch (e) {} });
+      listeners.length = 0;
+      firebase.auth().signOut().then(function () {
+        try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
+        window.location.replace('login.html');
+      }).catch(function () {
+        showToast('Could not logout. Please try again.', 'error');
+      });
+    }
+    $('logoutConfirmBtn').addEventListener('click', logout);
+
+    /* ---------------- service worker ---------------- */
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/service-worker.js');
+    }
+  </script>
+</body>
+</html>
